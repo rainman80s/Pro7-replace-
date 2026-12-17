@@ -214,7 +214,10 @@ function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
     let top = menu.y
     if (left + r.width > vw - 8) left = vw - r.width - 8
     if (top + r.height > vh - 8) top = menu.anchor ? Math.max(8, menu.anchor.top - r.height - 4) : Math.max(8, vh - r.height - 8)
-    setStyle({ left: Math.max(8, left), top, minWidth: menu.minWidth })
+    left = Math.max(8, left)
+    // Grow out of the point that was clicked, even when the menu had to flip up or left to fit.
+    const ox = Math.min(r.width, Math.max(0, menu.x - left)), oy = Math.min(r.height, Math.max(0, menu.y - top))
+    setStyle({ left, top, minWidth: menu.minWidth, ['--menu-origin' as string]: `${ox}px ${oy}px` })
     const previous = document.activeElement as HTMLElement | null
     el.querySelector<HTMLElement>('.menu-item:not(:disabled)')?.focus({ preventScroll: true })
     return () => previous?.focus?.({ preventScroll: true })
@@ -259,9 +262,39 @@ function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
 /* ───────────── Toasts ───────────── */
 
 export type ToastLevel = 'info' | 'success' | 'warning' | 'error'
-interface Toast { id: number; level: ToastLevel; title: string; detail?: string; action?: { label: string; onClick: () => void } }
+interface Toast { leaving?: boolean; id: number; level: ToastLevel; title: string; detail?: string; action?: { label: string; onClick: () => void } }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }))
-const dismissToast = (id: number): void => useToasts.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) }))
+const removeToast = (id: number): void => useToasts.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) }))
+/** Slides the toast out, then removes it. */
+const dismissToast = (id: number): void => {
+  useToasts.setState((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)) }))
+  setTimeout(() => removeToast(id), 260)
+}
+/** Swipe a toast to the right to dismiss it, like an iOS notification. */
+function swipeToDismiss(id: number) {
+  return (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+    const el = e.currentTarget
+    const x0 = e.clientX
+    let dx = 0
+    el.setPointerCapture(e.pointerId)
+    el.classList.add('dragging')
+    const move = (ev: PointerEvent): void => {
+      dx = ev.clientX - x0
+      // Rubber-band when pulled left; follow the finger to the right.
+      const x = dx < 0 ? dx / 4 : dx
+      el.style.transform = `translateX(${x}px)`
+      el.style.opacity = String(Math.max(0.3, 1 - Math.max(0, dx) / 260))
+    }
+    const up = (): void => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up)
+      el.classList.remove('dragging')
+      el.style.transform = ''; el.style.opacity = ''
+      if (dx > 70) dismissToast(id)
+    }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
+  }
+}
 
 /**
  * Non-blocking message, bottom right.
@@ -283,7 +316,7 @@ export function ToastHost(): ReactNode {
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.level}`} role={t.level === 'error' ? 'alert' : 'status'}>
+        <div key={t.id} className={`toast ${t.level}${t.leaving ? ' leaving' : ''}`} role={t.level === 'error' ? 'alert' : 'status'} onPointerDown={swipeToDismiss(t.id)}>
           <Icon name={TOAST_ICON[t.level]} size={16} />
           <div className="grow">
             <strong>{t.title}</strong>

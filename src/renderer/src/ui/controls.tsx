@@ -1,4 +1,5 @@
-import { forwardRef, useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useSegmentThumb } from './motion'
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useRef } from 'react'
 import { Icon, type IconName } from './icons'
 import { Logo } from './Logo'
 import { Tooltip } from './overlays'
@@ -203,8 +204,10 @@ export function Tabs<T extends string>({ tabs, value, onChange, className = '', 
 export function SegmentedControl<T extends string | number>({ options, value, onChange, size, 'aria-label': ariaLabel, className = '' }: {
   options: { value: T; label: ReactNode; icon?: IconName; title?: string }[]; value: T; onChange: (v: T) => void; size?: 'sm'; 'aria-label'?: string; className?: string
 }): ReactNode {
+  const ref = useRef<HTMLDivElement>(null)
+  useSegmentThumb(ref, value)
   return (
-    <div className={cx('segmented', size, className)} role="radiogroup" aria-label={ariaLabel}>
+    <div ref={ref} className={cx('segmented', size, className)} role="radiogroup" aria-label={ariaLabel}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} title={o.title} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.icon && <Icon name={o.icon} size={14} />}

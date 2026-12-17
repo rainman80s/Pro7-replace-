@@ -1,4 +1,5 @@
 import { AsciiBackground } from '@shared/render/AsciiBackground'
+import { useSegmentThumb } from '../../ui/motion'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Playlist, PlaylistItem, Presentation } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, groupOfSlide, orderedSlides, slideInService, slideText, type ServiceFilter, type ServiceTag } from '@shared/model'
@@ -40,6 +41,8 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
   const arrangementId = item?.type === 'presentation' ? item.arrangementId : undefined
   const defaultArrangement = useApp((s) => s.workspace?.defaultArrangementName) ?? DEFAULT_ARRANGEMENT_NAME
   const serviceFilter: ServiceFilter = useApp((s) => s.workspace?.serviceFilter) ?? 'all'
+  const serviceRef = useRef<HTMLDivElement>(null)
+  useSegmentThumb(serviceRef, serviceFilter)
   const slides = useMemo(() => (presentation ? orderedSlides(presentation, arrangementId, defaultArrangement) : []), [presentation, arrangementId, defaultArrangement])
   const hasServiceTags = slides.some((x) => x.service && x.service !== 'both')
 
@@ -140,7 +143,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
         <Tooltip label="Thumbnail size">
           <span className="thumb-size"><Icon name="grid" size={14} /><Slider aria-label="Thumbnail size" min={150} max={380} step={10} value={thumbSize} onChange={(n) => setPrefs({ thumbSize: n })} style={{ width: 96 }} /></span>
         </Tooltip>
-        <div className="seg service-toggle" role="group" aria-label="Service" data-testid="service-toggle" title="Slides tagged for the other service are dimmed and skipped by Next">
+        <div ref={serviceRef} className="seg service-toggle" role="group" aria-label="Service" data-testid="service-toggle" title="Slides tagged for the other service are dimmed and skipped by Next">
           {(['all', '1st', '2nd'] as ServiceFilter[]).map((f) => (
             <button key={f} type="button" className={`${serviceFilter === f ? 'on' : ''} ${hasServiceTags && f !== 'all' ? 'has-tags' : ''}`} aria-pressed={serviceFilter === f} data-testid={`service-${f}`}
               onClick={() => void api.invoke('workspace.update', { serviceFilter: f })}>{f === 'all' ? 'All' : f === '1st' ? '1st service' : '2nd service'}</button>
