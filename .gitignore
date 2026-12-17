@@ -6,3 +6,4 @@ dist
 .env*
 native/decklink/.sdk
 native/decklink/build
+.claude/

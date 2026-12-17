@@ -49,7 +49,7 @@ try {
   const { win, inv } = A
 
   step('Planning Center: connect from the Integrations hub')
-  await win.click('.nav-item:has-text("Integrations")')
+  await win.keyboard.press('Escape'); await win.click('[data-testid=nav-integrations]'); await win.click('[data-testid=connector-pco]')
   await win.fill('[data-testid=pco-appid]', 'test-app')
   await win.fill('[data-testid=pco-secret]', 'test-secret')
   await win.click('[data-testid=pco-connect]')
@@ -95,13 +95,13 @@ try {
   if (!pl2.items.some((i) => i.title === 'Benediction')) throw new Error('new item missing')
 
   step('Bibles: download the free BSB into the workspace')
-  await win.click('.nav-item:has-text("Integrations")')
+  await win.keyboard.press('Escape'); await win.click('[data-testid=nav-integrations]'); await win.click('[data-testid=connector-bible]')
   await win.click('[data-testid=bible-dl-BSB]')
   await waitFor(async () => (await inv('bible.translations')).length > 0, 20000, 'BSB download')
   if (!existsSync(join(dir, 'alpha', 'ws', 'bibles', 'BSB.json'))) throw new Error('bible not in workspace')
 
   step('Notion: connect, auto-detect databases, fill the sermon + announcements')
-  await win.click('.nav-item:has-text("Integrations")')
+  await win.keyboard.press('Escape'); await win.click('[data-testid=nav-integrations]'); await win.click('[data-testid=connector-notion]')
   await win.fill('[data-testid=notion-token]', 'secret_test')
   await win.click('[data-testid=notion-connect]')
   await win.waitForSelector('[data-testid=notion-pages] >> text=Rivers / Psalm 46', { timeout: 15000 })
@@ -138,7 +138,7 @@ try {
   console.log('   live:', live.slide.presentationTitle)
 
   step('Figma: frames → image slides; re-sync updates only the changed frame')
-  await win.click('.nav-item:has-text("Integrations")')
+  await win.keyboard.press('Escape'); await win.click('[data-testid=nav-integrations]'); await win.click('[data-testid=connector-figma]')
   await win.fill('[data-testid=figma-token]', 'figd_test')
   await win.click('[data-testid=figma-connect]')
   await win.fill('[data-testid=figma-url]', 'https://www.figma.com/design/FiLeKey1234567890ab/Sunday?node-id=0-1')

@@ -2,13 +2,13 @@
 import { join } from 'node:path'
 export async function run({ A, launch, waitFor, basePort, shot, step }) {
   step('Cloud workspace: alpha shares, bravo joins with URL + PIN')
-  await A.win.click('.nav-item:has-text("Integrations")')
+  await A.win.keyboard.press('Escape'); await A.win.click('[data-testid=nav-integrations]'); await A.win.click('[data-testid=connector-cloud]')
   await A.win.click('[data-testid=cloud-share]')
   await A.win.waitForSelector('[data-testid=cloud-hosting]')
   const pin = await A.inv('local.get', { key: 'remotePin' })
   const B = await launch('bravo', basePort + 1)
   B.win.on('dialog', (d) => void d.accept())
-  await B.win.click('.nav-item:has-text("Integrations")')
+  await B.win.keyboard.press('Escape'); await B.win.click('[data-testid=nav-integrations]'); await B.win.click('[data-testid=connector-cloud]')
   await B.win.fill('[data-testid=cloud-url]', `http://127.0.0.1:${basePort}`)
   await B.win.fill('[data-testid=cloud-pin]', String(pin))
   await B.win.click('[data-testid=cloud-join]')
@@ -32,6 +32,6 @@ export async function run({ A, launch, waitFor, basePort, shot, step }) {
   step('Version history: restore the pre-edit title on alpha')
   const hist = await A.inv('history.list', { presentationId: sermonId })
   if (!hist.length) throw new Error('no history')
-  if (shot) { await B.win.click('.nav-item:has-text("Integrations")'); await B.win.waitForSelector('[data-testid=cloud-peers]'); await B.win.locator('[data-testid=cloud-card]').scrollIntoViewIfNeeded(); await B.win.screenshot({ path: join(shot, 'cloud-replica.png') }) }
+  if (shot) { await B.win.keyboard.press('Escape'); await B.win.click('[data-testid=nav-integrations]'); await B.win.click('[data-testid=connector-cloud]'); await B.win.waitForSelector('[data-testid=cloud-peers]'); await B.win.locator('[data-testid=cloud-card]').scrollIntoViewIfNeeded(); await B.win.screenshot({ path: join(shot, 'cloud-replica.png') }) }
   await B.app.close()
 }
