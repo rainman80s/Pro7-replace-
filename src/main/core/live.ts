@@ -67,6 +67,21 @@ class Live {
     return orderedSlides(p, arrangementId, this.arrangementName())
   }
 
+  /** Recompute "next" for the slide on screen after its song, the arrangement name or the service filter changes. */
+  refreshNext(): void {
+    const cur = this.state.slide
+    if (!cur || cur.index < 0) return
+    const p = library.get(cur.presentationId)
+    if (!p) return
+    const slides = this.ordered(p, this.cursor?.presentationId === p.id ? this.cursor.arrangementId : undefined)
+    const index = slides.findIndex((s) => s.id === cur.slideId)
+    if (index < 0) return
+    const ni = stepIndex(slides, index, 1, workspace.config?.serviceFilter)
+    const next = ni >= 0 ? { slide: slides[ni], index: ni } : null
+    if (index === cur.index && JSON.stringify(next) === JSON.stringify(cur.next ?? null)) return
+    this.mutate((s) => { if (s.slide) { s.slide.index = index; s.slide.next = next } })
+  }
+
   goToSlide(req: { presentationId: ID; slideId?: ID; index?: number; playlistId?: ID; playlistItemId?: ID; arrangementId?: ID }): LiveState {
     const p = library.get(req.presentationId)
     if (!p) throw new Error('Presentation not found')
@@ -248,3 +263,9 @@ export function registerLiveApi(): void {
   live.registerAction('stage.message', (p) => void live.mutate((s) => { s.stageMessage = String(p.text ?? '') }))
   live.registerAction('macro.run', (p) => live.runMacro(String(p.id)))
 }
+
+api.on('workspace.changed', () => live.refreshNext())
+api.on('library.changed', (e) => {
+  const id = live.state.slide?.presentationId
+  if (id && (!e?.ids || e.ids.includes(id))) live.refreshNext()
+})
