@@ -269,12 +269,12 @@ const dismissToast = (id: number): void => useToasts.setState((s) => ({ toasts: 
  *   toast('Could not import', 'error', err.message)
  *   toast('Removed "Doxology"', 'info', undefined, { label: 'Undo', onClick: restore })
  */
-export function toast(title: string, level: ToastLevel = 'info', detail?: string, action?: Toast['action']): void {
+export function toast(title: string, level: ToastLevel = 'info', detail?: string, action?: Toast['action'], duration?: number): void {
   const id = Date.now() + Math.random()
   // Identical messages don't pile up.
   useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => !(t.title === title && t.detail === detail))
     .slice(-2), { id, level, title, detail, action }] }))
-  setTimeout(() => dismissToast(id), action ? 7000 : level === 'error' ? 8000 : 4000)
+  setTimeout(() => dismissToast(id), duration ?? (action ? 7000 : level === 'error' ? 8000 : 4000))
 }
 
 const TOAST_ICON: Record<ToastLevel, IconName> = { info: 'info', success: 'success', warning: 'warning', error: 'error' }

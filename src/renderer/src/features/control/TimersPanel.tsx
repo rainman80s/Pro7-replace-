@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { formatTimer, parseDuration, timerLevel, timerValue, type TimerDef } from '@shared/control'
 import { useNow } from '@shared/render/LiveCanvas'
 import { Button, Field, Input, Modal, Select, toast } from '@ui/index'
-import { api, useLive } from '../../app/store'
+import { api, useLive, useLocked } from '../../app/store'
 import { attempt, useRpc } from './hooks'
 
 export function TimerEditor({ timer, onClose }: { timer: Partial<TimerDef>; onClose: () => void }): ReactNode {
@@ -45,6 +45,7 @@ export function TimersPanel(): ReactNode {
   const live = useLive()
   const [doc] = useRpc('timers.list', 'timers')
   const [edit, setEdit] = useState<Partial<TimerDef> | null>(null)
+  const locked = useLocked()
   const now = useNow(250)
   const ctl = (id: string, action: 'start' | 'stop' | 'reset' | 'adjust', seconds?: number) => () => void attempt(api.invoke('timers.control', { id, action, seconds }), toast)
   return (
@@ -55,7 +56,7 @@ export function TimersPanel(): ReactNode {
         const lvl = timerLevel(def, t, now)
         return (
           <div key={t.id} className="ctl-timer" data-testid={`timer-${t.id}`}>
-            <button className="ctl-timer-name" title="Edit" onClick={() => def && setEdit(def)}>{t.name}</button>
+            <button className="ctl-timer-name" title={locked ? undefined : 'Edit'} onClick={() => !locked && def && setEdit(def)} disabled={locked}>{t.name}</button>
             <span className={`ctl-timer-value lvl-${lvl}`}>{formatTimer(timerValue(t, now))}</span>
             <div className="ctl-timer-btns">
               {t.kind !== 'countdownTo' && (t.running
@@ -70,7 +71,7 @@ export function TimersPanel(): ReactNode {
           </div>
         )
       })}
-      <div className="row ctl-foot"><Button size="sm" variant="ghost" onClick={() => setEdit({})}>+ New timer</Button></div>
+      {!locked && <div className="row ctl-foot"><Button size="sm" variant="ghost" onClick={() => setEdit({})}>+ New timer</Button></div>}
       {edit && <TimerEditor timer={edit} onClose={() => setEdit(null)} />}
     </div>
   )

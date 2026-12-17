@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Modal, Panel, toast } from '@ui/index'
 import '@shared/import'
 import { defineFeature } from '../../app/feature'
-import { api, openPresentation } from '../../app/store'
+import { api, openPresentation, useApp, useLocked } from '../../app/store'
 import { ImportWizard } from './Wizard'
 import { MediaBinImport } from './MediaBinImport'
 import './import.css'
@@ -18,6 +18,8 @@ function ImportButton(): ReactNode {
     window.addEventListener('reach:open-pp-media-import', onBin)
     return () => { window.removeEventListener('reach:open-import', on); window.removeEventListener('reach:open-pp-media-import', onBin) }
   }, [])
+  const locked = useLocked()
+  if (locked) return null // Volunteer mode: nothing that creates or changes the library
   return (
     <>
       <Button variant="ghost" onClick={() => setOpen(true)} title="Import songs, ProPresenter libraries and files" data-testid="import-open">Import</Button>
@@ -73,6 +75,7 @@ function DropImport(): ReactNode {
     const overH = (e: DragEvent): void => { if (hasFiles(e)) e.preventDefault() }
     const drop = async (e: DragEvent): Promise<void> => {
       if (!hasFiles(e)) return
+      if (useApp.getState().locked) { e.preventDefault(); return }
       // Let views that handle their own drops (media bin, editor) keep them.
       if ((e.target as HTMLElement | null)?.closest?.('[data-drop-target]')) { depth = 0; setOver(false); return }
       e.preventDefault()

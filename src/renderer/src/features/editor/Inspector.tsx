@@ -291,7 +291,7 @@ function SlideProps(): ReactNode {
       <Section title={bgTarget === 'variant' ? `Background on ${surf.canvas?.name}` : 'Background'}>
         <FillEditor fill={bg} onChange={setBg} />
         {bgTarget === 'variant' && !bg && <div className="dim">Uses the main design's background.</div>}
-        <div className="dim" style={{ marginTop: 4 }}>Tip: looping videos usually go on the media layer (Media tab) so they keep playing between slides.</div>
+        <div className="dim" style={{ marginTop: 4 }}>Tip: looping videos usually go as a background (pick one from the media picker) so they keep playing between slides.</div>
       </Section>
       {kindDoc !== 'stage' && (
         <Section title={kindDoc === 'theme' ? 'Template' : 'Slide'}>

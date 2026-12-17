@@ -162,6 +162,8 @@
   .clear-btn { min-height: 66px; }
 }
 @media (max-height: 760px) {
+  .bin { max-height: 30vh; }
+  .show-center > .grid-col { min-height: 220px; }
   .advance .btn.lg { height: 48px; }
   .clear-btn { min-height: 58px; gap: 3px; }
   .upnext { min-height: 0; padding: 8px 10px; }
@@ -232,3 +234,4 @@
 .slide-instruction-text { font-weight: 800; font-size: clamp(13px, 2.2vw, 26px); line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .slide-instruction-acts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .slide-instruction-act { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); }
+.preview-badge { position: absolute; right: 6px; top: 6px; padding: 2px 7px; border-radius: 4px; background: rgba(255, 255, 255, .16); color: #fff; font: 600 9.5px/1.4 var(--font-label); letter-spacing: .08em; pointer-events: none; }

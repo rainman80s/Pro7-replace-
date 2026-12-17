@@ -126,7 +126,15 @@ class Live {
     }, seconds * 1000)
   }
 
+  /** Logo/black is up: Next takes it down and shows the current slide instead of silently advancing the hidden one. */
+  dismissCover(): boolean {
+    if (!this.state.logo && !this.state.blackout) return false
+    this.mutate((s) => { s.logo = false; s.blackout = false })
+    return true
+  }
+
   step(delta: 1 | -1): LiveState {
+    if (delta === 1 && this.dismissCover()) return this.state
     const cur = this.state.slide
     if (!cur || !this.cursor) return this.state
     const p = library.get(cur.presentationId)

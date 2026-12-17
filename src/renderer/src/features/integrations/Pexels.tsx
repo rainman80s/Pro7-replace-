@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Input } from '@ui/index'
+import { Button, Input, Kbd } from '@ui/index'
 import { api } from '../../app/store'
 import { Logo, StatusLine, openUrl, useAction } from './common'
 
@@ -19,7 +19,7 @@ export function PexelsCard(): ReactNode {
         {st?.connected && <Button size="sm" variant="ghost" onClick={() => void a.run(async () => { await api.invoke('pexels.disconnect'); await load() })}>Disconnect</Button>}
       </div>
       {st?.connected ? (
-        <div className="ix-help">Press <b>⌘K</b> and type a word like “ocean” or “clouds” — matching stock videos appear under <b>Motion backgrounds (Pexels)</b>. <b>Download &amp; show</b> saves one to the Media bin (folder “Downloaded backgrounds”) and puts it on screen as a looping background.</div>
+        <div className="ix-help">Press <Kbd keys="mod+K" /> and type a word like “ocean” or “clouds” — matching stock videos appear under <b>Motion backgrounds (Pexels)</b>. <b>Download &amp; show</b> saves one to the Media bin (folder “Downloaded backgrounds”) and puts it on screen as a looping background.</div>
       ) : (
         <>
           <div className="ix-help">Get a free key at <a onClick={() => openUrl('https://www.pexels.com/api/')}>pexels.com/api</a> (sign up, then “Your API Key”). Pexels videos are free to use, including in church services, with no attribution required.</div>

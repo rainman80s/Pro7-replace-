@@ -25,7 +25,7 @@ try {
   await win.waitForTimeout(600)
   const list = await win.evaluate(() => window.reachBridge.invoke('media.list'))
   if (!list[0]?.generator) throw new Error('not saved as generated: ' + JSON.stringify(list))
-  await win.click('[data-testid="media-item"]')
+  await win.dblclick('[data-testid="media-item"]')
   await win.waitForFunction(async () => !!(await window.reachBridge.invoke('live.get')).background?.media.generator)
   await win.evaluate(() => window.reachBridge.invoke('outputs.save', { output: { id: 'a', name: 'A', canvasId: 'main', target: { type: 'window' }, enabled: true } }))
   const out = await app.waitForEvent('window')

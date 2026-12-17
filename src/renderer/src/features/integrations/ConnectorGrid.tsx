@@ -5,6 +5,13 @@ import { Logo } from './common'
 
 const LABEL: Record<ConnectorState, string> = { connected: 'Connected', off: 'Not connected', builtin: 'Built in' }
 
+let pendingOpen: string | null = null
+/** Open the connectors screen's drawer for one connector (switch to the Connectors view first). */
+export function openConnector(id: string): void {
+  pendingOpen = id
+  window.dispatchEvent(new CustomEvent('reach:open-connector', { detail: id }))
+}
+
 /** Connectors directory: search, category chips, a tile grid (connected first) and a drawer with the connector's own card. */
 export function ConnectorGrid(): ReactNode {
   const [q, setQ] = useState('')
@@ -13,6 +20,12 @@ export function ConnectorGrid(): ReactNode {
   const [open, setOpen] = useState<string | null>(null)
   const load = (): void => { CONNECTORS.forEach((c) => void c.status().catch((): ConnectorState => 'off').then((s) => setStates((p) => ({ ...p, [c.id]: s })))) }
   useEffect(load, [])
+  useEffect(() => {
+    if (pendingOpen) { setOpen(pendingOpen); pendingOpen = null }
+    const on = (e: Event): void => { setOpen((e as CustomEvent<string>).detail); pendingOpen = null }
+    window.addEventListener('reach:open-connector', on)
+    return () => window.removeEventListener('reach:open-connector', on)
+  }, [])
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') { setOpen(null); load() } }
