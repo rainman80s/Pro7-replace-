@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Canvas, LayerId, LiveMedia, LiveSlide, LiveState, Rect, Region, Slide, StageLayout, TimerState, Transition, WorkspaceConfig } from '../model'
 import { resolveSlideForCanvas, slideText } from '../model'
 import type { Theme } from '../model'
 import { resolveSlideWithCanvasTheme } from '../themes'
 import { mediaUrl } from '../media'
+import { applyActiveLook, destinationIncludes } from '../looks'
 import { AsciiBackground } from './AsciiBackground'
 import { driftCorrection, mediaPosition } from '../outputs'
 import { Fit, SlideView, type Tokens } from './SlideView'
@@ -241,7 +242,9 @@ export interface LiveCanvasProps {
 }
 
 /** The full layer stack for one canvas at its native pixel size. */
-export function LiveCanvas({ canvas, live: incoming, workspace, stageLayout, audio, showRegions, transparent, canvasTheme }: LiveCanvasProps): ReactNode {
+export function LiveCanvas({ canvas: rawCanvas, live: incoming, workspace, stageLayout, audio, showRegions, transparent, canvasTheme }: LiveCanvasProps): ReactNode {
+  // The active look decides which layers / theme this screen uses right now.
+  const canvas = useMemo(() => applyActiveLook(rawCanvas, workspace), [rawCanvas, workspace?.looks, workspace?.activeLookId])
   // Freeze: keep showing the last picture from before `frozen` went on (videos pause), until it is released.
   const held = useRef<LiveState>(incoming)
   if (!incoming.frozen) held.current = incoming
@@ -275,14 +278,14 @@ export function LiveCanvas({ canvas, live: incoming, workspace, stageLayout, aud
             </TransitionStack>
           </div>
         )}
-        {on('slide') && (
+        {on('slide') && destinationIncludes(live.slide?.destination, canvas) && (
           <div style={full} data-layer="slide">
             <TransitionStack id={live.slide ? `${live.slide.presentationId}:${live.slide.slideId}:${live.slide.index}` : 'none'} transition={slideT}>
               {live.slide ? <SlideLayer ls={live.slide} canvas={canvas} tokens={tokens} theme={canvasTheme} /> : null}
             </TransitionStack>
           </div>
         )}
-        {on('announcement') && (
+        {on('announcement') && destinationIncludes(live.announcement?.destination, canvas) && (
           <div style={full} data-layer="announcement">
             <TransitionStack id={live.announcement ? `${live.announcement.presentationId}:${live.announcement.slideId}:${live.announcement.index}` : 'none'} transition={live.announcement?.transition ?? DEFAULT_SLIDE_TRANSITION}>
               {live.announcement ? <SlideLayer ls={live.announcement} canvas={canvas} tokens={tokens} theme={canvasTheme} /> : null}

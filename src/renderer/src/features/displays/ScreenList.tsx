@@ -4,6 +4,7 @@ import { CANVAS_PRESETS, canvasFromPreset, stackedCanvas, type CanvasPreset, typ
 import { Button, Field, Input, Modal, NumberInput, Toggle, confirm, openContextMenu, openMenuAt, toast } from '@ui/index'
 import { api, useApp } from '../../app/store'
 import { newLocalId, removeOutput, saveCanvases, useCanvases, useDisplays } from './state'
+import { LooksSection } from './Looks'
 import { outputsFor, selEq, type Sel } from './screens-logic'
 
 const COLORS = ['#3886CE', '#E6A20F', '#4fa88b', '#d8523f', '#9b6bd1', '#e0739c', '#6f6e6a']
@@ -18,7 +19,7 @@ const PATTERNS: { id: TestPatternId; name: string }[] = [
 ]
 
 /** Left column of the Screen Configuration window: Audience / Stage lists, Identify Screens, Test Patterns… */
-export function ScreenList({ sel, onSelect }: { sel: Sel | null; onSelect: (s: Sel) => void }): ReactNode {
+export function ScreenList({ sel, onSelect, lookId, onSelectLook }: { sel: Sel | null; onSelect: (s: Sel) => void; lookId?: string | null; onSelectLook?: (id: string | null) => void }): ReactNode {
   const canvases = useCanvases()
   const outputs = useApp((s) => s.outputs)
   const { health } = useDisplays()
@@ -82,7 +83,7 @@ export function ScreenList({ sel, onSelect }: { sel: Sel | null; onSelect: (s: S
     const key = `${c.id}:${r?.id ?? ''}`
     const name = r?.name ?? c.name
     const size = r ? `${r.rect.w}×${r.rect.h}` : `${c.width}×${c.height}`
-    const on = !!sel && selEq(s, sel)
+    const on = !lookId && !!sel && selEq(s, sel)
     const rename = (v: string): void => {
       setRenaming(null)
       const n = v.trim()
@@ -133,6 +134,7 @@ export function ScreenList({ sel, onSelect }: { sel: Sel | null; onSelect: (s: S
       <div className="scr-list-scroll">
         {section('audience', 'Audience')}
         {section('stage', 'Stage')}
+        {onSelectLook && <LooksSection selected={lookId ?? null} onSelect={onSelectLook} />}
       </div>
       <footer className="scr-list-foot">
         <Toggle checked={identify} onChange={(v) => { setIdentify(v); if (v) { void api.invoke('outputs.identify'); window.setTimeout(() => setIdentify(false), 4000) } }} label="Identify Screens" data-testid="identify-screens" />

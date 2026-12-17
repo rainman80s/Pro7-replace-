@@ -186,3 +186,11 @@
 @media (max-width: 900px) { .scr-window { grid-template-columns: 220px minmax(0, 1fr); } }
 
 .dsp-details { margin-top: 4px; font-size: 12px; color: var(--text-dim); } .dsp-details summary { cursor: pointer; color: var(--text-faint); } .dsp-warn .dsp-details { white-space: normal; }
+/* Looks */
+.lk-editor { max-width: 980px; }
+.lk-grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.lk-grid th { font: 10.5px/1 var(--font-label); letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); text-align: center; padding: 6px 6px; border-bottom: 1px solid var(--border); }
+.lk-grid th:first-child, .lk-grid td:first-child { text-align: left; }
+.lk-grid td { text-align: center; padding: 8px 6px; border-bottom: 1px solid var(--border-soft); }
+.lk-grid tr.off td:not(:nth-child(2)) { opacity: .5; }
+.lk-grid select { width: 130px; }

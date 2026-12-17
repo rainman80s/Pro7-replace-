@@ -5,12 +5,14 @@ import { clearRunOverrides } from '@shared/editor-richtext'
 import { linkedSource } from '@shared/editor-variants'
 import { ROLE_LABELS } from '@shared/themes'
 import { STAGE_TOKENS } from '@shared/editor-stagelayouts'
+import { cleanDestination, describeDestination, normalizeDestination, toggleDestinationScreen } from '@shared/looks'
+import type { SlideDestination } from '@shared/model'
 import { Button, Select, TextArea } from '@ui/index'
 import { useApp } from '../../app/store'
 import { ActionPicker } from '../control/ActionPicker'
 import { uid } from '@shared/editor-util'
 import { Color, FillEditor, MediaChip, Num, Row, Section, Seg, TextInput } from './controls'
-import { activeText, currentSurface, patchElements, updateSlide, useDoc, useEditor, surfaceOf, audienceCanvases } from './store'
+import { activeText, commit, currentSurface, patchElements, updateSlide, useDoc, useEditor, surfaceOf, audienceCanvases } from './store'
 import { alignSelection, distribute, fillRegionSel } from './actions'
 
 const FONTS = ['Reach Sans', 'Perfectly Nineties', 'TAY Birdie', 'Courier Prime', 'Marina Script', 'Inter', 'Helvetica Neue', 'Arial', 'Georgia', 'Times New Roman', 'Futura', 'Avenir Next', 'Gill Sans', 'Montserrat', 'Open Sans', 'Lato', 'Roboto']
@@ -262,6 +264,27 @@ const kind = (el: TextElement): ReactNode => <label className="row dim" style={{
 
 const TRANSITIONS: Transition['type'][] = ['cut', 'fade', 'dissolve', 'slide', 'push', 'zoom']
 
+/** Which screens a slide (or a whole presentation) goes to: all audience screens, or specific ones like the LED wall. */
+function DestinationPicker({ value, onChange, inherited }: { value: SlideDestination | undefined; onChange: (d: SlideDestination | undefined) => void; inherited?: SlideDestination }): ReactNode {
+  const canvases = useApp((s) => s.workspace?.canvases ?? []).filter((c) => c.kind === 'audience')
+  const dest = cleanDestination(value, canvases)
+  if (canvases.length < 2) return <span className="dim">Only one audience screen.</span>
+  return (
+    <div className="col" style={{ gap: 4 }} data-testid="slide-destination">
+      <label className="row" style={{ gap: 6 }}>
+        <input type="radio" name="dest" checked={!dest} onChange={() => onChange(undefined)} />
+        <span>{inherited ? `Presentation default (${describeDestination(inherited, canvases)})` : 'All audience screens'}</span>
+      </label>
+      {canvases.map((c) => (
+        <label key={c.id} className="row" style={{ gap: 6 }}>
+          <input type="checkbox" checked={!!dest?.canvasIds.includes(c.id)} onChange={(e) => onChange(toggleDestinationScreen(dest, c.id, e.target.checked))} data-dest-screen={c.id} />
+          <span>{c.name} <span className="dim">{c.width}×{c.height}</span></span>
+        </label>
+      ))}
+    </div>
+  )
+}
+
 function SlideProps(): ReactNode {
   const doc = useDoc()
   const slideId = useEditor((s) => s.slideId)
@@ -310,6 +333,8 @@ function SlideProps(): ReactNode {
                 {slide.transition && slide.transition.type !== 'cut' && <Num value={slide.transition.duration} step={0.1} min={0} max={10} suffix="s" width={64} onChange={(duration) => up((s) => ({ ...s, transition: { ...s.transition!, duration } }), 'Transition')} />}
               </Row>
               <Row label="Auto-advance"><Num value={slide.autoAdvance ?? 0} min={0} step={1} suffix="s" width={70} onChange={(v) => up((s) => ({ ...s, autoAdvance: v || undefined }), 'Auto-advance')} /><span className="dim">0 = manual</span></Row>
+              <Row label="Goes to"><DestinationPicker value={slide.destination} inherited={normalizeDestination(doc.destination)} onChange={(d) => up((s) => { const n = { ...s, destination: d }; if (!d) delete n.destination; return n }, 'Slide destination')} /></Row>
+              <Row label="Default for all slides"><DestinationPicker value={doc.destination} onChange={(d) => commit((p) => { const n = { ...p, destination: d }; if (!d) delete n.destination; return n }, 'Presentation destination')} /></Row>
               <Row label="Hot key"><TextInput value={slide.hotKey ?? ''} placeholder="e.g. C" onChange={(hotKey) => up((s) => ({ ...s, hotKey: hotKey.slice(0, 1).toUpperCase() || undefined }), 'Hot key')} /></Row>
             </>
           )}

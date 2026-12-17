@@ -6,6 +6,7 @@ import { LiveCanvas } from '@shared/render/LiveCanvas'
 import { Badge, Button, ErrorBoundary, Icon, Kbd, Panel, Tooltip } from '@ui/index'
 import { allShowPanels } from '../../app/registry'
 import { useApp } from '../../app/store'
+import { LooksPanel } from './LooksPanel'
 import { advanceOrReveal } from './advanceGuard'
 import { clearAll, clearMedia, clearSlide, peekNext, retreat, toggleBlackout, toggleLogo } from './actions'
 
@@ -86,6 +87,8 @@ export function LivePanel(): ReactNode {
         <Button size="sm" icon="logo" active={live.logo} data-testid="toggle-logo" className="grow" onClick={() => void toggleLogo()}>Logo</Button>
         <Button size="sm" icon="blackout" active={live.blackout} data-testid="toggle-black" className="grow" onClick={() => void toggleBlackout()}>Black screen</Button>
       </div>
+
+      <LooksPanel />
 
       {stage.map((c) => (
         <Panel key={c.id} title={c.name} collapsible id={`preview-${c.id}`} defaultCollapsed>

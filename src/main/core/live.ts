@@ -1,5 +1,6 @@
 import type { ID, LayerId, LiveMedia, LiveSlide, LiveState, Macro, Presentation, SlideAction, TimerState } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, emptyLiveState, orderedSlides, stepIndex } from '@shared/model'
+import { effectiveDestination } from '@shared/looks'
 import { api } from './api'
 import { library } from './library'
 import { workspace } from './workspace'
@@ -99,7 +100,8 @@ class Live {
     const next = ni >= 0 ? { slide: slides[ni], index: ni } : null
     const ls: LiveSlide = {
       presentationId: p.id, presentationTitle: p.title, slideId: slide.id, index, slide, size: p.size, build: 0, next,
-      playlistId: req.playlistId, playlistItemId: req.playlistItemId, transition: slide.transition
+      playlistId: req.playlistId, playlistItemId: req.playlistItemId, transition: slide.transition,
+      destination: effectiveDestination(slide, p)
     }
     const isAnnouncement = p.kind === 'announcement'
     this.mutate((s) => {
@@ -226,7 +228,8 @@ export function registerLiveApi(): void {
     live.mutate((s) => {
       const ls: LiveSlide = {
         presentationId: '', presentationTitle: title, slideId: slide.id, index: -1, slide,
-        size: size ?? workspace.config.defaultSize, build: 0, next: null, transition: transition ?? slide.transition
+        size: size ?? workspace.config.defaultSize, build: 0, next: null, transition: transition ?? slide.transition,
+        destination: effectiveDestination(slide)
       }
       if (layer === 'announcement') { s.announcement = ls } else { s.slide = ls }
     })
