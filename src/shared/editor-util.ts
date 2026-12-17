@@ -54,3 +54,13 @@ export function cloneSlide(slide: Slide): Slide {
   delete s.hotKey
   return s
 }
+
+/** Nudge a new element so repeated adds cascade (default 40px) instead of stacking at the exact same point. */
+export function offsetNewElement<T extends { frame: { x: number; y: number; w: number; h: number } }>(existing: { frame: { x: number; y: number } }[], el: T, size: { width: number; height: number }, step = 40): T {
+  let dx = 0
+  while (existing.some((e) => Math.abs(e.frame.x - (el.frame.x + dx)) < 1 && Math.abs(e.frame.y - (el.frame.y + dx)) < 1) && dx < step * 40) dx += step
+  if (!dx) return el
+  const x = Math.max(0, Math.min(el.frame.x + dx, Math.max(0, size.width - el.frame.w)))
+  const y = Math.max(0, Math.min(el.frame.y + dx, Math.max(0, size.height - el.frame.h)))
+  return { ...el, frame: { ...el.frame, x, y } }
+}

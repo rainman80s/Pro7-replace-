@@ -11,9 +11,10 @@
  * variants, notes and ids survive wherever the words still line up.
  */
 import type { Presentation, Slide, SlideGroup, TextElement } from './model'
-import { groupOfSlide } from './model'
+import { DEFAULT_ARRANGEMENT_NAME, DEFAULT_LYRIC_FONT_RATIO, groupOfSlide } from './model'
 import { cloneSlide, paragraphsText, primaryText, setParagraphsText, uid } from './editor-util'
 import { normalizeSlide } from './editor-variants'
+import { directionText, isDirectionLabel, isDirectionLine, slideLineCounts } from './lyric-lines'
 
 const SECTION_RE = /^((verse|chorus|bridge|pre-?chorus|intro|outro|tag|ending|interlude|refrain|vamp|turnaround|instrumental|hook|coda)\s*\d*[a-z]?)\s*:?$/i
 const BRACKET_RE = /^\[\s*(.+?)\s*\]:?$/
@@ -35,7 +36,7 @@ const titleCase = (s: string): string => s.toLowerCase().replace(/(^|\s|-)\w/g, 
 export function headingName(line: string): string | null {
   const t = line.trim()
   const b = BRACKET_RE.exec(t)
-  if (b) return b[1]
+  if (b) return isDirectionLabel(b[1]) && !SECTION_RE.test(b[1]) ? null : b[1]
   const m = SECTION_RE.exec(t)
   return m ? titleCase(m[1]) : null
 }
@@ -44,11 +45,49 @@ const headingLine = (name: string): string => (SECTION_RE.test(name) && titleCas
 export function slideReflowText(slide: Slide): string {
   const t = primaryText(slide.elements)
   const text = t ? paragraphsText(t.paragraphs).replace(/\n\s*\n/g, '\n').trim() : ''
-  return text || BLANK
+  // A direction kept as the slide label ("Repeat Chorus x2") round-trips through Text mode as a "(…)" line.
+  const dir = isDirectionLabel(slide.label) ? `\n(${slide.label!.trim()})` : ''
+  return (text || BLANK) + dir
+}
+
+/** Split a Text-mode slide block into the words that go on screen and the directions ("(Repeat x2)") that don't. */
+export function splitDirections(text: string): { lyrics: string; dirs: string[] } {
+  const lyrics: string[] = []
+  const dirs: string[] = []
+  for (const l of text.split('\n')) (isDirectionLine(l) ? dirs : lyrics).push(l)
+  const out = lyrics.join('\n').trim()
+  return { lyrics: out === BLANK ? '' : out, dirs: dirs.map(directionText) }
+}
+
+/** The arrangement whose repeats Text mode shows as extra heading lines (only when it lists the groups in slide order). */
+function repeatOrder(p: Presentation): string[] | null {
+  const ids = new Set(p.groups.map((g) => g.id))
+  for (const a of [p.arrangements.find((x) => x.id === p.activeArrangementId), ...p.arrangements]) {
+    if (!a || new Set(a.groupIds).size === a.groupIds.length || a.groupIds.some((id) => !ids.has(id))) continue
+    const firsts = [...new Set(a.groupIds)]
+    if (firsts.length !== p.groups.length || firsts.some((id, i) => id !== p.groups[i].id)) continue
+    // groups must also be contiguous and in slide order, otherwise the heading lines could not be rebuilt
+    const flat = p.groups.flatMap((g) => g.slideIds)
+    if (p.slides.length !== flat.length || p.slides.some((s, i) => s.id !== flat[i])) continue
+    return a.groupIds
+  }
+  return null
 }
 
 export function presentationToText(p: Presentation): string {
   const out: string[] = []
+  const order = repeatOrder(p)
+  if (order) {
+    const done = new Set<string>()
+    for (const id of order) {
+      const g = p.groups.find((x) => x.id === id)!
+      if (done.has(id)) { out.push(headingLine(g.name)); continue }
+      done.add(id)
+      const body = g.slideIds.map((sid) => slideReflowText(p.slides.find((s) => s.id === sid)!))
+      out.push(headingLine(g.name) + '\n' + body.join('\n\n'))
+    }
+    return out.join('\n\n')
+  }
   let prev: SlideGroup | undefined | null = null
   for (const s of p.slides) {
     const g = groupOfSlide(p, s.id)
@@ -77,26 +116,39 @@ export function parseReflow(text: string): ReflowItem[] {
       items.push({ type: 'group', name: h })
       lines.shift()
     }
-    if (lines.length) items.push({ type: 'slide', text: lines.join('\n') })
+    if (!lines.length) continue
+    // A block that is only directions belongs to the slide before it; it never becomes a slide of its own.
+    if (lines.every(isDirectionLine)) {
+      for (let k = items.length - 1; k >= 0; k--) {
+        const it = items[k]
+        if (it.type === 'slide') { it.text += '\n' + lines.join('\n'); break }
+      }
+      continue
+    }
+    items.push({ type: 'slide', text: lines.join('\n') })
   }
   return items
 }
 
-/** Split any slide longer than `maxLines` into evenly sized slides. */
+/** Split slides longer than `maxLines` into balanced slides (no 1-line leftover); directions stay with the last one. */
 export function splitLongBlocks(text: string, maxLines: number): string {
   if (!maxLines || maxLines < 1) return text
   const out: string[] = []
   let pendingHead: string[] = []
   for (const it of parseReflow(text)) {
     if (it.type === 'group') { pendingHead.push(headingLine(it.name)); continue }
-    const lines = it.text.split('\n')
-    const n = Math.ceil(lines.length / maxLines)
-    const per = Math.ceil(lines.length / n)
-    for (let i = 0; i < n; i++) {
-      const chunk = lines.slice(i * per, (i + 1) * per).join('\n')
+    const all = it.text.split('\n')
+    const lines = all.filter((l) => !isDirectionLine(l))
+    const dirs = all.filter(isDirectionLine)
+    const counts = slideLineCounts(lines.length, maxLines)
+    if (counts.length <= 1) { out.push([...pendingHead, it.text].join('\n')); pendingHead = []; continue }
+    let at = 0
+    counts.forEach((c, i) => {
+      const chunk = [...lines.slice(at, at + c), ...(i === counts.length - 1 ? dirs : [])].join('\n')
+      at += c
       out.push([...pendingHead, chunk].join('\n'))
       pendingHead = []
-    }
+    })
   }
   if (pendingHead.length) out.push(pendingHead.join('\n'))
   return out.join('\n\n')
@@ -108,18 +160,21 @@ function defaultTextElement(p: Presentation, text: string): TextElement {
     id: uid(), type: 'text', role: 'lyrics', name: 'Lyrics',
     frame: { x: width * 0.08, y: height * 0.1, w: width * 0.84, h: height * 0.8 },
     paragraphs: text.split('\n').map((l) => ({ runs: [{ text: l }] })), align: 'center', verticalAlign: 'middle', autoFit: true,
-    style: { fontFamily: 'Reach Sans', fontSize: Math.round(height * 0.085), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
+    style: { fontFamily: 'Reach Sans', fontSize: Math.round(height * DEFAULT_LYRIC_FONT_RATIO), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
   }
 }
 
-/** Set the main text of a slide, keeping everything else about it. */
+/** Set the main text of a slide (keeping everything else). "(Direction)" lines go to the slide label, not the screen. */
 export function withSlideText(p: Presentation, slide: Slide, text: string): Slide {
-  const value = text === BLANK ? '' : text
-  const t = primaryText(slide.elements)
-  if (!t) return value ? { ...slide, elements: [...slide.elements, defaultTextElement(p, value)] } : slide
-  if (paragraphsText(t.paragraphs) === value) return slide
+  const { lyrics: value, dirs } = splitDirections(text)
+  let base = slide
+  if (dirs.length) { const label = dirs.join(' · '); if (slide.label !== label) base = { ...slide, label } }
+  else if (isDirectionLabel(slide.label)) { base = { ...slide }; delete base.label }
+  const t = primaryText(base.elements)
+  if (!t) return value ? { ...base, elements: [...base.elements, defaultTextElement(p, value)] } : base
+  if (paragraphsText(t.paragraphs) === value) return base
   const next: TextElement = { ...t, paragraphs: setParagraphsText(t.paragraphs, value) }
-  return normalizeSlide({ ...slide, elements: slide.elements.map((e) => (e.id === t.id ? next : e)) })
+  return normalizeSlide({ ...base, elements: base.elements.map((e) => (e.id === t.id ? next : e)) })
 }
 
 /** Longest common subsequence of equal strings → index pairs. */
@@ -139,7 +194,10 @@ function lcs(a: string[], b: string[]): [number, number][] {
 }
 
 function freshSlide(p: Presentation, template: Slide | undefined, text: string): Slide {
-  if (!template) return { id: uid(), elements: [defaultTextElement(p, text === BLANK ? '' : text)] }
+  if (!template) {
+    const { lyrics, dirs } = splitDirections(text)
+    return { id: uid(), ...(dirs.length ? { label: dirs.join(' · ') } : {}), elements: [defaultTextElement(p, lyrics)] }
+  }
   const s = cloneSlide(template)
   delete s.label
   delete s.notes
@@ -151,11 +209,37 @@ function freshSlide(p: Presentation, template: Slide | undefined, text: string):
 export interface ReflowOptions {
   /** Auto-split slides longer than this many lines. */
   maxLines?: number
+  /** Name of the arrangement built / kept in sync when sections repeat (workspace `defaultArrangementName`). */
+  arrangementName?: string
 }
+
+/**
+ * A section that comes back with exactly the lyrics of an earlier section of the same name (a second "Chorus" with
+ * identical words) is a repeat: keep its heading, drop the duplicate slides.
+ */
+function collapseRepeats(items: ReflowItem[]): ReflowItem[] {
+  const first = new Map<string, string[]>()
+  const out: ReflowItem[] = []
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]
+    out.push(it)
+    if (it.type !== 'group' || it.name === UNGROUPED) continue
+    const body: string[] = []
+    let j = i + 1
+    while (j < items.length && items[j].type === 'slide') { body.push((items[j] as { text: string }).text); j++ }
+    const key = it.name.toLowerCase()
+    const seen = first.get(key)
+    if (!seen) { if (body.length) first.set(key, body); continue }
+    if (body.length && body.length === seen.length && body.every((t, k) => t === seen[k])) i = j - 1
+  }
+  return out
+}
+
+const sameIds = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i])
 
 /** Apply edited text to a presentation. Returns the same object if nothing changed. */
 export function applyReflow(p: Presentation, text: string, opts: ReflowOptions = {}): Presentation {
-  const items = parseReflow(opts.maxLines ? splitLongBlocks(text, opts.maxLines) : text)
+  const items = collapseRepeats(parseReflow(opts.maxLines ? splitLongBlocks(text, opts.maxLines) : text))
   const blocks = items.filter((i): i is Extract<ReflowItem, { type: 'slide' }> => i.type === 'slide').map((i) => i.text)
   const oldTexts = p.slides.map(slideReflowText)
 
@@ -177,29 +261,48 @@ export function applyReflow(p: Presentation, text: string, opts: ReflowOptions =
   }
 
   // 2. Groups from headings, reusing existing groups (k-th "Chorus" heading ↔ k-th group named Chorus).
+  //    A repeated heading continues the earlier group of that name; one with no lyrics of its own is a repeat.
   const used = new Set<string>()
   const groups: SlideGroup[] = []
+  const occurrences: { group: SlideGroup; fresh: boolean; added: number }[] = []
   let current: SlideGroup | null = null
+  let occ: (typeof occurrences)[number] | null = null
   let si = 0
   for (const it of items) {
     if (it.type === 'group') {
-      if (it.name === UNGROUPED) { current = null; continue }
-      const existing = p.groups.find((g) => !used.has(g.id) && g.name.toLowerCase() === it.name.toLowerCase())
-      // A repeated heading with no matching existing group continues the earlier group of that name.
-      const again = existing ? undefined : groups.find((g) => g.name.toLowerCase() === it.name.toLowerCase())
-      if (again) { current = again; continue }
-      current = existing ? { ...existing, slideIds: [] } : { id: uid(), name: it.name, color: groupColor(it.name), slideIds: [] }
-      used.add(current.id)
-      groups.push(current)
+      if (it.name === UNGROUPED) { current = null; occ = null; continue }
+      const lower = it.name.toLowerCase()
+      const earlier = groups.find((g) => g.name.toLowerCase() === lower)
+      const existing = earlier ? undefined : p.groups.find((g) => !used.has(g.id) && g.name.toLowerCase() === lower)
+      if (earlier) current = earlier
+      else {
+        current = existing ? { ...existing, slideIds: [] } : { id: uid(), name: it.name, color: groupColor(it.name), slideIds: [] }
+        used.add(current.id)
+        groups.push(current)
+      }
+      occ = { group: current, fresh: !earlier, added: 0 }
+      occurrences.push(occ)
     } else {
-      current?.slideIds.push(result[si].id)
+      if (current) { current.slideIds.push(result[si].id); occ!.added++ }
       si++
     }
   }
+  // Prune groups that ended up with no slides.
+  const live = groups.filter((g) => g.slideIds.length)
+  const introduced = new Set<string>()
+  const order: string[] = []
+  for (const o of occurrences) {
+    if (!o.group.slideIds.length) continue
+    if (!introduced.has(o.group.id)) { if (o.added) { introduced.add(o.group.id); order.push(o.group.id) } } else if (!o.added) order.push(o.group.id)
+  }
+  groups.length = 0
+  groups.push(...live)
+  for (const g of p.groups) if (!live.some((x) => x.id === g.id)) used.delete(g.id)
+  const repeats = order.length > groups.length
 
   // 3. Arrangements: drop removed groups, slot new ones after the group that precedes them in the text.
   const oldIds = new Set(p.groups.map((g) => g.id))
-  const arrangements = p.arrangements.map((a) => {
+  let arrangements = p.arrangements.map((a) => {
     let ids = a.groupIds.filter((id) => used.has(id))
     groups.forEach((g, gi) => {
       if (oldIds.has(g.id)) return
@@ -209,10 +312,19 @@ export function applyReflow(p: Presentation, text: string, opts: ReflowOptions =
     })
     return ids.length === a.groupIds.length && ids.every((id, i) => id === a.groupIds[i]) ? a : { ...a, groupIds: ids }
   })
+  // Repeats ("Chorus" again, with no lyrics or identical lyrics) → the default arrangement follows the label order.
+  const arrName = opts.arrangementName?.trim() || DEFAULT_ARRANGEMENT_NAME
+  const target = arrangements.find((a) => a.name.toLowerCase() === arrName.toLowerCase()) ?? arrangements.find((a) => new Set(a.groupIds).size !== a.groupIds.length)
+  if (repeats) {
+    if (target) arrangements = arrangements.map((a) => (a === target && !sameIds(a.groupIds, order) ? { ...a, groupIds: order } : a))
+    else arrangements = [...arrangements, { id: uid(), name: arrName, groupIds: order }]
+  } else if (target && new Set(target.groupIds).size !== target.groupIds.length && repeatOrder(p)) {
+    arrangements = arrangements.map((a) => (a === target && !sameIds(a.groupIds, order) ? { ...a, groupIds: order } : a))
+  }
 
   const sameSlides = result.length === p.slides.length && result.every((s, i) => s === p.slides[i])
   const sameGroups = groups.length === p.groups.length && groups.every((g, i) => g.id === p.groups[i].id && g.slideIds.join() === p.groups[i].slideIds.join())
-  const sameArr = arrangements.every((a, i) => a === p.arrangements[i])
+  const sameArr = arrangements.length === p.arrangements.length && arrangements.every((a, i) => a === p.arrangements[i])
   if (sameSlides && sameGroups && sameArr) return p
   return { ...p, slides: sameSlides ? p.slides : result, groups: sameGroups ? p.groups : groups, arrangements }
 }

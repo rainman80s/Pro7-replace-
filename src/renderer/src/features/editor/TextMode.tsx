@@ -6,15 +6,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyReflow, parseReflow, presentationToText, splitLongBlocks } from '@shared/editor-reflow'
 import { SlideThumb } from '@shared/render/SlideView'
-import { Button } from '@ui/index'
+import { useApp } from '../../app/store'
 import { Num } from './controls'
 import { FormatSong } from './FormatSong'
+import { useLyricFormat } from './lyricFormatStore'
 import { commit, selectSlide, useDoc, useEditor } from './store'
 
 export function TextMode(): ReactNode {
   const doc = useDoc()
   const [text, setText] = useState(() => (doc ? presentationToText(doc) : ''))
-  const [maxLines, setMaxLines] = useState<number>(() => Number(localStorage.getItem('reach.reflow.maxLines') ?? 0) || 0)
+  // Same setting as the Format song popover (workspace lyricFormat.linesPerSlide) — one source of truth.
+  const maxLines = useLyricFormat((s) => s.doc.format.linesPerSlide)
+  const setFormat = useLyricFormat((s) => s.setFormat)
+  const arrName = useApp((s) => s.workspace?.defaultArrangementName)
+  useEffect(() => { useLyricFormat.getState().load() }, [])
   const produced = useRef(doc)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -29,7 +34,7 @@ export function TextMode(): ReactNode {
 
   const apply = (t: string, lines = maxLines): void => {
     let out = doc
-    commit((d) => (out = applyReflow(d, t, { maxLines: lines || undefined })), 'Edit text', 'reflow')
+    commit((d) => (out = applyReflow(d, t, { maxLines: lines || undefined, arrangementName: arrName })), 'Edit text', 'reflow')
     produced.current = useEditor.getState().history?.present ?? out
   }
   const onChange = (t: string): void => {
@@ -61,10 +66,9 @@ export function TextMode(): ReactNode {
           <div className="grow" />
           <FormatSong />
           <label className="row" style={{ gap: 6 }} title="Split long slides automatically">
-            <span className="dim">Max lines per slide</span>
-            <Num value={maxLines} min={0} max={20} width={54} testid="max-lines" onChange={(v) => { setMaxLines(v); localStorage.setItem('reach.reflow.maxLines', String(v)) }} />
+            <span className="dim">Lines per slide</span>
+            <Num value={maxLines} min={1} max={8} width={54} testid="max-lines" onChange={(v) => setFormat({ linesPerSlide: Math.round(v) }, true)} />
           </label>
-          {maxLines > 0 && <Button size="sm" onClick={() => { const t = splitLongBlocks(text, maxLines); setText(t); apply(t, 0) }}>Split now</Button>}
         </div>
         <textarea ref={area} className="ed-textmode-area" data-testid="reflow-text" spellCheck value={text}
           onChange={(e) => onChange(e.target.value)} onKeyUp={syncCaret} onClick={syncCaret}

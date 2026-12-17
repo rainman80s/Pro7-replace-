@@ -3,7 +3,8 @@ import { promises as fs, readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { app } from 'electron'
 import type { ID, MediaItem, Playlist, Presentation, Slide, TextElement } from '@shared/model'
-import { DEFAULT_SIZE, slideText, textToParagraphs } from '@shared/model'
+import { importLyricsText } from '@shared/import-lyrics'
+import { DEFAULT_LYRIC_FONT_RATIO, DEFAULT_SIZE, slideText, textToParagraphs } from '@shared/model'
 import type { PresentationSummary } from '@shared/api'
 import { mediaKindFromPath } from '@shared/media'
 import { api } from './api'
@@ -231,22 +232,12 @@ class Library {
   async create(title: string, kind?: Presentation['kind'], text?: string): Promise<Presentation> {
     const p = newPresentation(title, kind)
     if (text?.trim()) {
-      // Blank line = new slide. A line like "Verse 1" / "Chorus" on its own starts a group.
-      const blocks = text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
-      let group = null as null | Presentation['groups'][number]
-      for (const block of blocks) {
-        const lines = block.split('\n')
-        const m = /^\[?\s*((verse|chorus|bridge|pre-?chorus|intro|outro|tag|ending|interlude|refrain|vamp|turnaround)\s*\d*)\s*\]?:?$/i.exec(lines[0].trim())
-        if (m) {
-          group = { id: newId(), name: titleCase(m[1]), color: groupColor(m[1]), slideIds: [] }
-          p.groups.push(group)
-          lines.shift()
-          if (!lines.length) continue
-        }
-        const s = lyricSlide(lines.join('\n'))
-        p.slides.push(s)
-        if (group) group.slideIds.push(s.id)
-      }
+      // Blank line = new slide. A line like "Verse 1" / "Chorus" on its own starts a group; repeats become an arrangement.
+      const parsed = importLyricsText(title, text, { size: p.size, arrangementName: workspace.config?.defaultArrangementName })
+      p.slides = parsed.slides
+      p.groups = parsed.groups
+      p.arrangements = parsed.arrangements
+      p.activeArrangementId = parsed.activeArrangementId
     }
     if (!p.slides.length) p.slides.push(lyricSlide(''))
     return this.save(p)
@@ -403,7 +394,7 @@ export function lyricSlide(text: string, size = DEFAULT_SIZE): Slide {
     id: newId(), type: 'text', role: 'lyrics', name: 'Lyrics',
     frame: { x: size.width * 0.08, y: size.height * 0.1, w: size.width * 0.84, h: size.height * 0.8 },
     paragraphs: textToParagraphs(text), align: 'center', verticalAlign: 'middle', autoFit: true,
-    style: { fontFamily: 'Reach Sans', fontSize: Math.round(size.height * 0.085), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
+    style: { fontFamily: 'Reach Sans', fontSize: Math.round(size.height * DEFAULT_LYRIC_FONT_RATIO), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
   }
   return { id: newId(), elements: [el] }
 }

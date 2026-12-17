@@ -187,7 +187,7 @@ export default defineService({
     }
     api.handle('import.files', ({ paths, options }) => importFiles(paths, options), 'local')
     api.handle('import.text', async ({ title, text, meta }) => {
-      const p = importLyricsText(title, text, { ...(meta ?? {}), source: { type: 'text', importedAt: new Date().toISOString() } })
+      const p = importLyricsText(title, text, { arrangementName: ctx.workspace.config?.defaultArrangementName, ...(meta ?? {}), source: { type: 'text', importedAt: new Date().toISOString() } })
       await ctx.library.save(p)
       return { id: p.id }
     }, 'control')

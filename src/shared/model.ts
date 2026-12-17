@@ -262,6 +262,8 @@ export interface TextElement extends ElementBase {
   padding?: number
   /** Shrink text to fit the frame. */
   autoFit?: boolean
+  /** Editor-only hint shown on the canvas while the box is empty. Never rendered in thumbnails / output. */
+  placeholder?: string
   /** Semantic role: lets themes, stage displays and integrations find "the lyrics" etc. */
   role?: 'lyrics' | 'title' | 'subtitle' | 'reference' | 'body' | 'caption' | 'translation' | string
   /**
@@ -550,6 +552,8 @@ export function textToParagraphs(text: string): Paragraph[] {
 }
 
 export const DEFAULT_ARRANGEMENT_NAME = 'Reach'
+/** Default lyric font size as a fraction of slide height: two ~40-char lines fit the lyric box without wrapping. */
+export const DEFAULT_LYRIC_FONT_RATIO = 0.06
 
 /** True if the slide should play in the given service (untagged slides play in every service). */
 export function slideInService(slide: Pick<Slide, 'service'>, filter: ServiceFilter | undefined): boolean {

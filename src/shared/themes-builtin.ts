@@ -36,7 +36,7 @@ export const BUILTIN_THEMES: Theme[] = [
     id: 'reach-lyrics', name: 'Reach · Lyrics', size: { width: W, height: H },
     templates: [
       tpl('reach-lyrics-main', 'Lyrics', {
-        elements: [text('l', 'lyrics', 'Lyrics', 'Amazing grace how sweet the sound\nThat saved a wretch like me', [150, 120, 1620, 840], { fontFamily: SANS, fontSize: 92, fontWeight: 600, color: '#FFFFFF', lineHeight: 1.22, shadow: softShadow })]
+        elements: [text('l', 'lyrics', 'Lyrics', 'Amazing grace how sweet the sound\nThat saved a wretch like me', [150, 120, 1620, 840], { fontFamily: SANS, fontSize: 64, fontWeight: 600, color: '#FFFFFF', lineHeight: 1.22, shadow: softShadow })]
       }),
       tpl('reach-lyrics-title', 'Song title', {
         elements: [
