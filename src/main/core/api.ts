@@ -24,6 +24,17 @@ class Api {
   private handlers = new Map<string, Registered>()
   private sinks = new Set<EventSink>()
   private localListeners = new Map<string, Set<(payload: unknown) => void>>()
+  /**
+   * Handlers are registered as services finish starting, but the window opens before that (so the user
+   * sees the boot spinner instead of a frozen app). A call for a method that isn't registered yet waits
+   * for startup to finish instead of failing.
+   */
+  private ready = false
+  private whenReady: Promise<void>
+  private markReady!: () => void
+  constructor() { this.whenReady = new Promise((res) => { this.markReady = res }) }
+  /** Called once every service has registered its handlers. */
+  setReady(): void { this.ready = true; this.markReady() }
 
   /**
    * Register an RPC method. `access` controls who may call it over the network:
@@ -36,7 +47,8 @@ class Api {
   }
 
   async call(method: string, payload: unknown, ctx: CallContext): Promise<unknown> {
-    const h = this.handlers.get(method)
+    let h = this.handlers.get(method)
+    if (!h && !this.ready) { await this.whenReady; h = this.handlers.get(method) }
     if (!h) throw new Error(`Unknown method: ${method}`)
     if (ctx.transport === 'ws') {
       if (h.access === 'local') throw new Error(`${method} is only available inside the app`)

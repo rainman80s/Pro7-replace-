@@ -71,6 +71,11 @@ export function probeMedia(item: MediaItem): Promise<Partial<MediaItem> & { perm
   })
 }
 
+/** Thumbnails are files in the workspace (`workspace:.thumbs/x.jpg`); older ones are inline data URLs. */
+export function thumbSrc(t: string): string {
+  return t.startsWith('data:') ? t : mediaUrl(t)
+}
+
 const batch = new Map<string, Partial<MediaItem>>()
 let flushTimer: ReturnType<typeof setTimeout> | null = null
 function flush(): void {
@@ -119,6 +124,7 @@ export function MediaThumb({ item, className }: { item: MediaItem; className?: s
   const [tries, setTries] = useState(0)
   const [err, setErr] = useState(false)
   const [broken, setBroken] = useState(false)
+  const [thumbErr, setThumbErr] = useState(false)
   useSyncExternalStore(subscribeGaveUp, gaveUpSnapshot)
   useEffect(() => ensureThumb(item), [item])
   // A just-imported file can 404 for a moment: retry the <img> a few times before calling it missing.
@@ -131,7 +137,7 @@ export function MediaThumb({ item, className }: { item: MediaItem; className?: s
   const cls = `media-thumb ${className ?? ''}`
   if (item.generator) return <div className={cls} style={{ position: 'relative', overflow: 'hidden' }}><AsciiBackground params={item.generator.params} /></div>
   if (item.kind === 'audio') return <div className={`${cls} audio`}><AudioGlyph /></div>
-  if (item.thumbnail) return <div className={cls}><img src={item.thumbnail} alt="" draggable={false} /></div>
+  if (item.thumbnail && !thumbErr) return <div className={cls}><img src={thumbSrc(item.thumbnail)} alt="" draggable={false} decoding="async" onError={() => setThumbErr(true)} /></div>
   if (item.kind === 'image' && !err && !broken) return <div className={cls}><img key={tries} src={mediaUrl(item)} alt="" draggable={false} onError={() => setErr(true)} loading="lazy" /></div>
   const probing = item.thumbnail === undefined && !gaveUp.has(item.id)
   if (!broken && (probing || err)) return <div className={`${cls} loading`} data-testid="thumb-loading" aria-label="Loading preview"><span className="thumb-shimmer" /></div>

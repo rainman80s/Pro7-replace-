@@ -11,10 +11,10 @@ export async function readJson<T>(path: string, fallback: T): Promise<T> {
 }
 
 /** Atomic write (temp file + rename) so a crash or a cloud-sync client never sees a half-written file. */
-export async function writeJson(path: string, value: unknown): Promise<void> {
+export async function writeJson(path: string, value: unknown, indent = 2): Promise<void> {
   await fs.mkdir(dirname(path), { recursive: true })
   const tmp = `${path}.${randomBytes(4).toString('hex')}.tmp`
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2))
+  await fs.writeFile(tmp, JSON.stringify(value, null, indent))
   await fs.rename(tmp, path)
 }
 

@@ -3,6 +3,7 @@ import { IconButton, Icon, SearchInput, confirm, dragSource, openContextMenu, to
 import { api, openPresentation, useApp, useLocked } from '../../app/store'
 import { addPresentationToService, goToSlide, selectLibraryItem, useShowUi } from './actions'
 import { matchScore } from './logic'
+import { VirtualList } from '../../ui/virtual'
 import { LIBRARY_DND } from './ServicePanel'
 
 /** Everything in the library, for pulling up something that isn't in today's service. */
@@ -36,11 +37,11 @@ export function LibraryPanel(): ReactNode {
       </header>
       {open && <>
         <div className="lib-search"><SearchInput value={q} onValue={setQ} placeholder="Search songs and slides" data-testid="library-search" /></div>
-        <div className="lib-list scroll grow">
-          {!results.length && (library.length
+        <VirtualList className="lib-list grow" style={{ minHeight: 0 }} items={results} rowHeight={26} itemKey={(p) => p.id}
+          empty={!results.length ? (library.length
             ? <div className="lib-none">Nothing matches “{q}”.</div>
-            : <Empty title="Your library is empty" icon="music">{locked ? 'Ask your tech lead to add songs.' : 'Add a song with +, or import from ProPresenter.'}</Empty>)}
-          {results.map((p) => (
+            : <Empty title="Your library is empty" icon="music">{locked ? 'Ask your tech lead to add songs.' : 'Add a song with +, or import from ProPresenter.'}</Empty>) : undefined}
+          render={(p) => (
             <div key={p.id} role="button" tabIndex={0} data-testid="library-item" {...(locked ? {} : dragSource(LIBRARY_DND, p.id))}
               className={`lib-item ${p.id === selectedPresentationId && !selectedItemId ? 'on' : ''}`}
               onClick={() => selectLibraryItem(p.id)}
@@ -58,8 +59,8 @@ export function LibraryPanel(): ReactNode {
               <span className="lib-count">{p.slideCount}</span>
               {!locked && hasService && <IconButton className="lib-add" icon="plus" size="sm" label="Add to this service" tabIndex={-1} data-testid="library-add" onClick={(e) => { e.stopPropagation(); void addPresentationToService(p.id) }} />}
             </div>
-          ))}
-        </div>
+          )} />
+
       </>}
     </section>
   )

@@ -81,36 +81,44 @@ function registerSystemApi(): void {
 }
 
 async function boot(): Promise<void> {
+  const tBoot = Date.now()
   local.init()
   await workspace.init()
-  const t0 = Date.now()
-  await library.init()
-  console.log(`[library] init ${Date.now() - t0}ms, ${library.summaries().length} presentations listed`)
   api.bindIpc()
   registerSystemApi()
   registerWorkspaceApi()
-  registerLibraryApi()
-  registerLiveApi()
-  await seedIfEmpty()
-
+  // The built-in server is cheap and the preload needs its address synchronously, so it starts before the window.
   await server.start(join(__dirname, '../renderer'), process.env.ELECTRON_RENDERER_URL)
   ipcMain.on('reach:mediaBase', (e) => { e.returnValue = server.localBase })
 
-  const ctx: ServiceContext = { api, live, library, workspace, local, server, loadPage, mainWindow: () => mainWindow }
-  const mods = import.meta.glob<{ default: Service }>('./services/*/index.ts', { eager: true })
-  for (const m of Object.values(mods)) if (m.default) services.push(m.default)
-  services.sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
-  for (const s of services) {
-    try {
-      await s.setup(ctx)
-      console.log(`[service] ${s.name} ready`)
-    } catch (e) {
-      console.error(`[service] ${s.name} failed to start`, e)
-    }
-  }
-
+  // Show the window (boot spinner) NOW. Everything below used to run before the window existed, so a big
+  // workspace meant a frozen, beach-balling app; calls the renderer makes meanwhile wait in api.call until ready.
   if (!process.env.REACH_HEADLESS) createMainWindow()
-  console.log(`[reach] ready — workspace ${workspace.root} — server ${server.urls().join(', ')} — pin ${server.pin}`)
+  console.log(`[reach] window requested after ${Date.now() - tBoot}ms`)
+  try {
+    const t0 = Date.now()
+    await library.init()
+    console.log(`[library] init ${Date.now() - t0}ms, ${library.summaries().length} presentations listed`)
+    registerLibraryApi()
+    registerLiveApi()
+    await seedIfEmpty()
+
+    const ctx: ServiceContext = { api, live, library, workspace, local, server, loadPage, mainWindow: () => mainWindow }
+    const mods = import.meta.glob<{ default: Service }>('./services/*/index.ts', { eager: true })
+    for (const m of Object.values(mods)) if (m.default) services.push(m.default)
+    services.sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
+    for (const s of services) {
+      try {
+        await s.setup(ctx)
+        console.log(`[service] ${s.name} ready`)
+      } catch (e) {
+        console.error(`[service] ${s.name} failed to start`, e)
+      }
+    }
+  } finally {
+    api.setReady()
+  }
+  console.log(`[reach] ready after ${Date.now() - tBoot}ms — workspace ${workspace.root} — server ${server.urls().join(', ')} — pin ${server.pin}`)
 }
 
 const gotLock = process.env.REACH_USER_DATA ? true : app.requestSingleInstanceLock()

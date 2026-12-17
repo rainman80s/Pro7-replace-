@@ -5,6 +5,7 @@ import { Icon, SearchInput, Tooltip } from '@ui/index'
 import { useApp } from '../../app/store'
 import { playMedia } from '../media'
 import { MediaThumb } from '../media/thumbs'
+import { VirtualGrid } from '../../ui/virtual'
 
 export const MEDIA_MIME = 'application/x-reach-media'
 const num = (k: string, d: number): number => { try { return Number(localStorage.getItem(k)) || d } catch { return d } }
@@ -85,14 +86,15 @@ export function MediaBin({ height, onHeight, onClose }: { height: number; onHeig
           {bins.length > 0 && <div className="bin-bins-h">Bins</div>}
           {bins.map(([name, n]) => <BinRow key={name} id={name} name={name} count={n} on={bin === name} onPick={pick} icon="folder" />)}
         </nav>
-        <div className="bin-grid scroll" style={{ ['--bin-thumb' as string]: `${size}px` }}>
-          {items.map((m) => <BinItem key={m.id} m={m} live={onAir(m)} />)}
-          {!items.length && (
+        <VirtualGrid className="bin-vgrid" items={items} minItem={size} gap={10} pad={10} itemKey={(m) => m.id}
+          style={{ minHeight: 0, background: 'var(--bg-sunken)' }}
+          estimateRow={(w) => w * 9 / 16 + 4 + 16}
+          render={(m) => <BinItem m={m} live={onAir(m)} />}
+          empty={
             <div className="bin-none">
               {media.length ? 'Nothing matches.' : <>No backgrounds yet. Bring in your ProPresenter media bin with <b>Import → ProPresenter media bin</b>, or drop videos onto the Media screen.</>}
             </div>
-          )}
-        </div>
+          } />
       </div>
     </section>
   )
@@ -113,7 +115,7 @@ function BinItem({ m, live }: { m: MediaItem; live: boolean }): ReactNode {
   const video = m.kind === 'video'
   return (
     <div className={`bin-item ${live ? 'live' : ''}`} data-testid="bin-item" draggable title={`${m.name} — click to show as the background, drag onto a slide`}
-      onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify(m)); e.dataTransfer.effectAllowed = 'copy' }}
+      onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify({ ...m, thumbnail: undefined })); e.dataTransfer.effectAllowed = 'copy' }}
       onMouseEnter={() => { if (video) timer.current = setTimeout(() => setHover(true), 180) }}
       onMouseLeave={() => { clearTimeout(timer.current); setHover(false) }}
       onClick={() => playMedia(m)}>

@@ -23,6 +23,7 @@ const INDEX_VERSION = 1
 const BODY_CAP = 6000
 const LOADED_CAP = 80
 const SCAN_CONCURRENCY = 8
+const THUMB_DIR = '.thumbs'
 
 /** Run `fn` over `items` with at most `limit` in flight. */
 async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -52,9 +53,13 @@ class Library {
 
   async init(): Promise<void> {
     this.indexPath = join(app.getPath('userData'), `library-index-${createHash('sha1').update(workspace.root).digest('hex').slice(0, 10)}.json`)
-    await this.loadIndex()
-    // Playlists and the media bin are small; presentations are not, so they are never awaited here.
-    await this.loadSmall()
+    const t0 = Date.now()
+    // Independent reads: run them side by side. Presentations themselves are never awaited here.
+    const [tIndex, tSmall] = await Promise.all([
+      this.timed(() => this.loadIndex()),
+      this.timed(() => this.loadSmall())
+    ])
+    console.log(`[library] loadIndex ${tIndex}ms (${this.entries.size} cached), loadSmall ${tSmall}ms (${this.playlists.size} playlists, ${this.media.length} media), total ${Date.now() - t0}ms`)
     void this.scan().catch((e) => console.warn('[library] scan failed', e))
     workspace.watch(workspace.libraryDir, async (file) => {
       if (!file.endsWith('.reach')) return
@@ -76,6 +81,62 @@ class Library {
         api.emit('media.changed')
       }
     })
+    // Old workspaces keep thumbnails as base64 inside media/index.json (megabytes of JSON parsed and sent over IPC
+    // on every change). Move them to files once the app is up; new thumbnails are externalised on save.
+    setTimeout(() => void this.migrateThumbs().catch((e) => console.warn('[library] thumbnail migration failed', e)), 2000)
+  }
+
+  private async timed(fn: () => Promise<void>): Promise<number> {
+    const t = Date.now()
+    await fn()
+    return Date.now() - t
+  }
+
+  /**
+   * Thumbnails live in `media/.thumbs/<hash>.jpg`, referenced from the item as `workspace:.thumbs/<hash>.jpg`
+   * (served like any workspace media). Converts any inline `data:` thumbnails; returns true if anything changed.
+   */
+  private async externalizeThumbs(list: MediaItem[]): Promise<boolean> {
+    let changed = false
+    const dir = join(workspace.mediaDir, THUMB_DIR)
+    let made = false
+    for (const m of list) {
+      const t = m.thumbnail
+      if (!t || !t.startsWith('data:')) continue
+      const comma = t.indexOf(',')
+      const bytes = Buffer.from(t.slice(comma + 1), t.slice(0, comma).includes(';base64') ? 'base64' : 'utf8')
+      const ext = /image\/png/.test(t.slice(0, comma)) ? 'png' : 'jpg'
+      const name = `${createHash('sha1').update(bytes).digest('hex').slice(0, 12)}.${ext}`
+      const path = join(dir, name)
+      try {
+        if (!made) { await fs.mkdir(dir, { recursive: true }); made = true }
+        if (!(await fs.stat(path).then(() => true, () => false))) {
+          workspace.markOwnWrite(path)
+          const tmp = `${path}.${newId()}.tmp`
+          await fs.writeFile(tmp, bytes)
+          await fs.rename(tmp, path)
+        }
+        m.thumbnail = `workspace:${THUMB_DIR}/${name}`
+        changed = true
+      } catch (e) {
+        console.warn('[library] could not write thumbnail', e)
+      }
+    }
+    return changed
+  }
+
+  private async migrateThumbs(): Promise<void> {
+    if (!this.media.some((m) => m.thumbnail?.startsWith('data:'))) return
+    const t0 = Date.now()
+    const list = this.media
+    let n = 0
+    for (let i = 0; i < list.length; i += 50) {
+      const chunk = list.slice(i, i + 50)
+      if (await this.externalizeThumbs(chunk)) n += chunk.filter((m) => m.thumbnail && !m.thumbnail.startsWith('data:')).length
+      await new Promise((r) => setImmediate(r)) // never hog the main process
+    }
+    await this.saveMedia()
+    console.log(`[library] migrated thumbnails to files in ${Date.now() - t0}ms (media index now ${JSON.stringify(this.media).length} bytes)`)
   }
 
   private async loadIndex(): Promise<void> {
@@ -99,7 +160,7 @@ class Library {
   }
 
   private saveIndex = debounce(() => {
-    void writeJson(this.indexPath, { v: INDEX_VERSION, root: workspace.root, entries: [...this.entries.values()] }).catch(() => undefined)
+    void writeJson(this.indexPath, { v: INDEX_VERSION, root: workspace.root, entries: [...this.entries.values()] }, 0).catch(() => undefined)
   }, 1500)
 
   private async loadSmall(): Promise<void> {
@@ -313,6 +374,7 @@ class Library {
     return this.media
   }
   private async saveMedia(): Promise<void> {
+    await this.externalizeThumbs(this.media)
     await workspace.write(join(workspace.mediaDir, 'index.json'), this.media)
     api.emit('media.changed')
   }

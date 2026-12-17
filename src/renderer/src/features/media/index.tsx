@@ -12,6 +12,7 @@ import { api, useApp } from '../../app/store'
 import { importFromDisk } from '../editor/media-pick'
 import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { MediaThumb } from './thumbs'
+import { VirtualGrid } from '../../ui/virtual'
 import type { QuickSearchProvider } from '../../app/feature'
 import { matchMedia } from './search'
 import { AsciiStudio } from './AsciiStudio'
@@ -21,7 +22,8 @@ export const MEDIA_MIME = 'application/x-reach-media'
 type Layer = 'background' | 'video' | 'audio'
 const layerFor = (m: MediaItem): Layer => (m.kind === 'audio' ? 'audio' : m.kind === 'video' && m.behavior === 'foreground' ? 'video' : 'background')
 
-export function playMedia(m: MediaItem): void {
+export function playMedia(item: MediaItem): void {
+  const { thumbnail: _t, ...m } = item // the thumbnail isn't needed on air and would be broadcast to every output
   const layer = layerFor(m)
   void api.invoke('live.setMedia', { layer, media: m, loop: m.loop ?? layer === 'background', muted: layer === 'background', fit: m.fit })
 }
@@ -92,10 +94,11 @@ function MediaView(): ReactNode {
         {!items.length
           ? <Empty title={media.length ? 'Nothing matches' : 'Your media bin is empty'}>Drag images, videos and songs here from Finder, or press Add files.</Empty>
           : (
-            <div className="mb-grid scroll" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }}>
-              {items.map((m) => (
-                <div key={m.id} className={`mb-item ${sel === m.id ? 'sel' : ''} ${onAir(m) ? 'live' : ''}`} data-testid="media-item" draggable
-                  onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify(m)); e.dataTransfer.effectAllowed = 'copy' }}
+            <VirtualGrid className="mb-grid" style={{ flex: 1, minHeight: 0 }} items={items} minItem={size} gap={12} pad={12} itemKey={(m) => m.id}
+              estimateRow={(w) => (w - 10) * 9 / 16 + 4 + 42}
+              render={(m) => (
+                <div className={`mb-item ${sel === m.id ? 'sel' : ''} ${onAir(m) ? 'live' : ''}`} data-testid="media-item" draggable
+                  onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify({ ...m, thumbnail: undefined })); e.dataTransfer.effectAllowed = 'copy' }}
                   onClick={() => setSel(m.id)} onDoubleClick={() => playMedia(m)} title="Click to select · double-click to show on the screens">
                   <MediaThumb item={m} />
                   <div className="mb-name">
@@ -103,8 +106,7 @@ function MediaView(): ReactNode {
                     <span className="dim">{m.generator ? "ASCII loop" : m.kind === "image" ? (m.behavior === 'foreground' ? 'Image' : 'Background') : m.kind === 'video' ? (m.behavior === 'foreground' ? 'Video' : 'Loop') : 'Audio'}{m.duration ? ` · ${formatDuration(m.duration)}` : ''}</span>
                   </div>
                 </div>
-              ))}
-            </div>
+              )} />
           )}
         <Transport />
         {studio && <AsciiStudio existing={studio === 'new' ? undefined : studio} onClose={() => setStudio(null)} onSaved={(m) => setSel(m.id)} />}
