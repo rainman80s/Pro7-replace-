@@ -123,6 +123,9 @@ export interface Presentation {
   groups: SlideGroup[]
   arrangements: Arrangement[]
   activeArrangementId?: ID
+  /** Run when this presentation starts (its first slide goes live from elsewhere) / ends (something else replaces it, or it is cleared). */
+  startActions?: SlideAction[]
+  endActions?: SlideAction[]
   themeId?: ID
   /** Default destination for this presentation's slides (a slide's own destination wins). */
   destination?: SlideDestination
@@ -169,6 +172,8 @@ export interface Slide {
   variants?: Record<ID, SlideVariant>
   /** Things that fire when this slide goes live (media, timers, MIDI, macros...). */
   actions?: SlideAction[]
+  /** Things that fire when this slide is left (another slide goes live, or it is cleared). */
+  exitActions?: SlideAction[]
   transition?: Transition
   hotKey?: string
   /** Seconds until auto-advance (0/undefined = manual). */
@@ -391,8 +396,11 @@ export type PlaylistItem =
       notes?: string
       /** e.g. who is speaking / leading (from Planning Center). */
       people?: string[]
+      /** Service-item cue actions: run when this item starts / ends (in addition to the presentation's own). */
+      startActions?: SlideAction[]
+      endActions?: SlideAction[]
     }
-  | { id: ID; type: 'media'; media: MediaRef; title?: string; length?: number }
+  | { id: ID; type: 'media'; media: MediaRef; title?: string; length?: number; startActions?: SlideAction[]; endActions?: SlideAction[] }
   | { id: ID; type: 'placeholder'; title: string; hint?: string; length?: number; notes?: string; people?: string[] }
 
 /* ───────────────────────────── Actions ───────────────────────────── */
@@ -409,6 +417,27 @@ export interface SlideAction {
   label?: string
   params?: Record<string, unknown>
   delay?: number
+}
+
+/**
+ * A named "clear" button: which layers it takes off the screens, plus optional extras (stop timers,
+ * show the logo, run any other actions). Stored in the workspace doc `clearGroups`.
+ */
+export interface ClearGroup {
+  id: ID
+  name: string
+  icon?: string
+  color?: string
+  /** Layers to clear: 'media' = background + video; 'all' = the built-in Clear all. */
+  layers: ('slide' | 'announcement' | 'media' | 'background' | 'video' | 'audio' | 'props' | 'message' | 'mask' | 'all')[]
+  /** Stop every timer (true) or just the listed ones (ids). */
+  stopTimers?: boolean | ID[]
+  /** Leave the logo / black screen up afterwards (omitted = leave them as they are). */
+  then?: 'logo' | 'blackout'
+  /** Extra actions to run after clearing. */
+  actions?: SlideAction[]
+  /** Optional hot key (e.g. "F8"). */
+  hotKey?: string
 }
 
 export interface Macro {

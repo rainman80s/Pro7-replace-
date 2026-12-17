@@ -7,8 +7,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { allStageLayouts } from '@shared/editor-stagelayouts'
 import type { StageLayout } from '@shared/model'
 import { describeAction, type ActionTypeInfo, type ParamSpec } from '@shared/control'
-import { Input, Select, TextArea } from '@ui/index'
+import type { MediaRef } from '@shared/model'
+import { Button, Input, Modal, Select, TextArea } from '@ui/index'
 import { api, useApp } from '../../app/store'
+import { MediaThumb } from '../media/thumbs'
+import { importFromDisk } from '../editor/media-pick'
 import { useActionTypes } from './hooks'
 
 export interface PickedAction { type: string; params?: Record<string, unknown>; delay?: number }
@@ -22,6 +25,8 @@ function listFor(kind: ParamSpec['kind']): Promise<Option[]> {
     if (kind === 'macro') return (await api.invoke('macros.list')).map((m) => ({ value: m.id, label: m.name }))
     if (kind === 'message') return (await api.invoke('messages.list')).messages.map((m) => ({ value: m.id, label: m.name }))
     if (kind === 'prop') return (await api.invoke('props.list')).props.map((p) => ({ value: p.id, label: p.name }))
+    if (kind === 'clearGroup') return (await api.invoke('clearGroups.list')).map((g) => ({ value: g.id, label: g.name }))
+    if (kind === 'obsScene') return (await api.invoke('obs.status')).scenes.map((n) => ({ value: n, label: n }))
     if (kind === 'audioPlaylist') return (await api.invoke('audio.list')).playlists.map((p) => ({ value: p.id, label: p.name }))
     if (kind === 'look') return (useApp.getState().workspace?.looks ?? []).map((l) => ({ value: l.id, label: l.name }))
     if (kind === 'stageScreen') return (useApp.getState().workspace?.canvases ?? []).filter((c) => c.kind === 'stage').map((c) => ({ value: c.id, label: c.name }))
@@ -36,13 +41,54 @@ function listFor(kind: ParamSpec['kind']): Promise<Option[]> {
   return optionCache.get(kind)!
 }
 
+/** A media chooser with a thumbnail, for "Play media" and anything else that takes a file. */
+function MediaField({ value, onChange }: { value: MediaRef | undefined; onChange: (m: MediaRef | undefined) => void }): ReactNode {
+  const [open, setOpen] = useState(false)
+  const media = useApp((s) => s.media)
+  const [q, setQ] = useState('')
+  const known = value ? media.find((m) => (value.id && m.id === value.id) || m.src === value.src) : undefined
+  const items = media.filter((m) => !q || m.name.toLowerCase().includes(q.toLowerCase()))
+  const choose = (m: MediaRef): void => {
+    onChange({ id: m.id, kind: m.kind, src: m.src, name: m.name, width: m.width, height: m.height, duration: m.duration, generator: m.generator })
+    setOpen(false)
+  }
+  return (
+    <div className="ctl-media" data-testid="action-media">
+      <button type="button" className="ctl-media-pick" onClick={() => setOpen(true)} data-testid="action-media-choose">
+        <span className="ctl-media-thumb">
+          {value ? (known ? <MediaThumb item={known} /> : <span className="dim">{value.kind}</span>) : <span className="dim">＋</span>}
+        </span>
+        <span className="truncate">{value ? (value.name ?? value.src.split('/').pop()) : 'Choose media…'}</span>
+      </button>
+      {value && <Button size="sm" variant="ghost" onClick={() => onChange(undefined)} aria-label="Remove media">×</Button>}
+      {open && (
+        <Modal title="Choose media" onClose={() => setOpen(false)} width={760}
+          footer={<><Button onClick={() => void importFromDisk(['image', 'video', 'audio']).then((l) => l[0] && choose(l[0]))}>Import from computer…</Button><div className="grow" /><Button onClick={() => setOpen(false)}>Cancel</Button></>}>
+          <Input placeholder="Search media" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 10 }} />
+          {!items.length && <div className="dim" style={{ padding: 20, textAlign: 'center' }}>Nothing in the media bin yet — import something.</div>}
+          <div className="ed-pick-grid">
+            {items.map((m) => (
+              <button key={m.id} className="ed-pick-item" onClick={() => choose(m)}><MediaThumb item={m} /><span>{m.name}</span></button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
 function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: unknown; onChange: (v: unknown) => void }): ReactNode {
   const [opts, setOpts] = useState<Option[]>([])
-  const isList = ['timer', 'macro', 'message', 'prop', 'audioPlaylist', 'look', 'stageScreen', 'stageLayout'].includes(spec.kind)
+  const isList = ['timer', 'macro', 'message', 'prop', 'audioPlaylist', 'look', 'stageScreen', 'stageLayout', 'clearGroup', 'obsScene'].includes(spec.kind)
   useEffect(() => { if (isList) void listFor(spec.kind).then(setOpts) }, [spec.kind, isList])
   const v = value ?? ''
   let input: ReactNode
-  if (spec.kind === 'boolean') {
+  if (spec.kind === 'media') {
+    input = <MediaField value={value && typeof value === 'object' ? (value as MediaRef) : undefined} onChange={onChange} />
+  } else if (spec.kind === 'obsScene' && !opts.length) {
+    // Not connected to OBS: let them type the scene name.
+    input = <Input value={String(v)} placeholder="Scene name (connect OBS in Integrations to pick from a list)" onChange={(e) => onChange(e.target.value || undefined)} />
+  } else if (spec.kind === 'boolean') {
     input = <input type="checkbox" checked={value === undefined ? !!spec.default : !!value} onChange={(e) => onChange(e.target.checked)} />
   } else if (spec.kind === 'select' || isList) {
     const options = spec.kind === 'select' ? (spec.options ?? []).map((o) => ({ value: String(o.value), label: o.label })) : opts
@@ -97,7 +143,12 @@ export function ActionPicker({ value, onChange, showDelay, compact }: { value: P
       {info?.description && <div className="ctl-hint">{info.description}</div>}
       {visible.map((spec) => spec.key === '$json'
         ? <ParamField key="$json" spec={spec} value={value?.params} onChange={(v) => onChange({ ...value!, params: (v ?? {}) as Record<string, unknown> })} />
-        : <ParamField key={spec.key} spec={spec} value={params[spec.key]} onChange={(v) => onChange({ ...value!, params: { ...params, [spec.key]: v } })} />)}
+        : <ParamField key={spec.key} spec={spec} value={params[spec.key]} onChange={(v) => {
+          const next: Record<string, unknown> = { ...params, [spec.key]: v }
+          // Picking a file chooses the layer it belongs on (pictures → background, video → video, sound → audio).
+          if (spec.kind === 'media' && v && info?.params.some((x) => x.key === 'layer')) next.layer = (v as MediaRef).kind === 'audio' ? 'audio' : (v as MediaRef).kind === 'video' ? 'video' : 'background'
+          onChange({ ...value!, params: next })
+        }} />)}
       {showDelay && value?.type && (
         <label className="ctl-param">
           <span>Wait before (seconds)</span>

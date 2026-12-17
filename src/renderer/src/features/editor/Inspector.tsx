@@ -9,7 +9,8 @@ import { cleanDestination, describeDestination, normalizeDestination, toggleDest
 import type { SlideDestination } from '@shared/model'
 import { Button, Select, TextArea } from '@ui/index'
 import { useApp } from '../../app/store'
-import { ActionPicker } from '../control/ActionPicker'
+import { TimerRows, parseTimerElement } from './TimerElement'
+import { ActionList } from '../control/ActionList'
 import { uid } from '@shared/editor-util'
 import { Color, FillEditor, MediaChip, Num, Row, Section, Seg, TextInput } from './controls'
 import { activeText, commit, currentSurface, patchElements, updateSlide, useDoc, useEditor, surfaceOf, audienceCanvases } from './store'
@@ -237,7 +238,7 @@ function TextProps({ els }: { els: TextElement[] }): ReactNode {
         <ShadowRow label="Text shadow" value={shown.shadow} onChange={(shadow) => style({ shadow }, 'Text shadow', 'tshadow')} />
         <Row label="Padding"><Num value={el.padding ?? 0} min={0} onChange={(padding) => box({ padding: padding || undefined }, 'Padding')} /></Row>
       </details>
-      {(el.dynamic || kind === 'stage') && <TokenMenu el={el} />}
+      {parseTimerElement(el) ? <TimerRows el={el} /> : (el.dynamic || kind === 'stage') && <TokenMenu el={el} />}
     </Section>
   )
 }
@@ -341,15 +342,24 @@ function SlideProps(): ReactNode {
         </Section>
       )}
       {kindDoc === 'presentation' && (
-        <Section title="When this slide goes live">
-          {(slide.actions ?? []).map((a, i) => (
-            <div key={a.id} className="row" style={{ alignItems: 'flex-start', gap: 4 }}>
-              <div className="grow"><ActionPicker compact showDelay value={a} onChange={(n) => up((s) => ({ ...s, actions: (s.actions ?? []).map((x, j) => (j === i ? { ...x, ...n } : x)) }), 'Slide action')} /></div>
-              <Button size="sm" variant="ghost" onClick={() => up((s) => { const actions = (s.actions ?? []).filter((_, j) => j !== i); return { ...s, actions: actions.length ? actions : undefined } }, 'Remove action')}>×</Button>
-            </div>
-          ))}
-          <Button size="sm" onClick={() => up((s) => ({ ...s, actions: [...(s.actions ?? []), { id: uid(), type: 'media.play', params: {} }] }), 'Add action')}>+ Add action</Button>
-        </Section>
+        <>
+          <Section title="When this slide goes live">
+            <ActionList testId="slide-actions" actions={slide.actions} onChange={(actions) => up((s) => ({ ...s, actions }), 'Slide actions')} />
+          </Section>
+          <Section title="When leaving this slide">
+            <ActionList testId="slide-exit-actions" addLabel="+ Add action when leaving" actions={slide.exitActions} onChange={(exitActions) => up((s) => ({ ...s, exitActions }), 'Slide exit actions')} />
+          </Section>
+        </>
+      )}
+      {kindDoc === 'presentation' && (
+        <>
+          <Section title="When this presentation starts">
+            <ActionList testId="pres-start-actions" actions={doc.startActions} onChange={(startActions) => commit((d) => ({ ...d, startActions }), 'Presentation start actions')} />
+          </Section>
+          <Section title="When this presentation ends">
+            <ActionList testId="pres-end-actions" actions={doc.endActions} onChange={(endActions) => commit((d) => ({ ...d, endActions }), 'Presentation end actions')} />
+          </Section>
+        </>
       )}
       {kindDoc === 'presentation' && (
         <Section title="Notes (for the stage display)">

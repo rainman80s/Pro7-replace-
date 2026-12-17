@@ -5,6 +5,7 @@ import type {
 import { defaultPcoSettings, pcoSource } from '@shared/integrations'
 import { autoCorrectImported } from '../lyrics'
 import { defineService, type ServiceContext } from '../../core/service'
+import { describeActionType } from '../macros/lib'
 import { newId } from '../../core/files'
 import { errMessage } from '../integrations/http'
 import { PcoClient } from './client'
@@ -245,6 +246,8 @@ export default defineService({
       if (!src) throw new Error('No Planning Center plan is loaded')
       await client().live(src.serviceTypeId, src.ref, dir)
     }
+    describeActionType({ type: 'pco.live.next', label: 'Planning Center Live: go to next item', category: 'Network', description: 'Moves the Planning Center Services Live plan on to the next item.', params: [] })
+    describeActionType({ type: 'pco.live.previous', label: 'Planning Center Live: go back an item', category: 'Network', description: 'Moves the Planning Center Services Live plan back to the previous item.', params: [] })
     ctx.live.registerAction('pco.live.next', (p) => liveStep('go_to_next_item', p.playlistId as ID | undefined))
     ctx.live.registerAction('pco.live.previous', (p) => liveStep('go_to_previous_item', p.playlistId as ID | undefined))
     let lastFollowed = ''

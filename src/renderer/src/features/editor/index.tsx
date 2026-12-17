@@ -2,6 +2,7 @@
  * Edit view: filmstrip | toolbar + screen tabs + stage (or Text / Sections modes) | inspector + layers.
  * The same editor also edits themes (each template = a slide) and stage layouts.
  */
+import { AddTimerSelect } from './TimerElement'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ID, ShapeElement, StageLayout } from '@shared/model'
 import { canRedo, canUndo, redoLabel, undoLabel } from '@shared/editor-history'
@@ -166,6 +167,7 @@ function Toolbar({ zoom, setZoom, onThemes }: { zoom: number | 'fit'; setZoom: (
             <option value="" hidden>▭</option>
             <option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option><option value="polygon">Triangle</option>
           </Select>
+          {kind !== 'stage' && <AddTimerSelect size={size} disabled={!canAdd} />}
           <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['image'])} title="Add an image" icon="image"><span className="tb-lbl">Image</span></Button>
           <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['video'])} title="Add a video" icon="video"><span className="tb-lbl">Video</span></Button>
           <Button size="sm" disabled={!canAdd} onClick={() => addElement(liveElement(size), 'Add live input')} title="Add a live input (camera, NDI or web page placeholder)" icon="wifi"><span className="tb-lbl">Live</span></Button>
