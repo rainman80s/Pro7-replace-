@@ -189,7 +189,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
                 locked || !s.background ? null : { label: 'Clear background', icon: 'close', onSelect: () => void setBackground(presentation.id, [s.id], undefined, 'this slide'), testId: 'slide-clear-bg' }
               ])}>
               <span className="slide-frame">
-                <SlideThumb elements={s.elements} background={s.background} size={presentation.size} />
+                <SlideThumb checker elements={s.elements} background={s.background} size={presentation.size} />
                 {instruction && (
                   <span className="slide-instruction" data-testid="slide-instruction">
                     <span className="slide-instruction-text">{s.label}</span>
