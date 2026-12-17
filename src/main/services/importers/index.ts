@@ -13,6 +13,7 @@ import '@shared/import'
 import { importLyricsText } from '@shared/import-lyrics'
 import { mediaKindFromPath } from '@shared/media'
 import { defineService, type ServiceContext } from '../../core/service'
+import { decodeMediaBin, importMediaBins, parseMediaBin } from './pp7/mediabin'
 import { guessProPresenterFolders, scanFolder } from './pipeline/scan'
 import { canvasesFromSuggestions, itemsForFiles, runImport } from './pipeline/run'
 import type { ImportTarget } from './pipeline/target'
@@ -65,6 +66,19 @@ export default defineService({
     }
 
     api.handle('import.guessFolders', () => guessProPresenterFolders().map((g) => ({ ...g, exists: existsSync(g.path) })), 'local')
+    api.handle('importers.ppMediaBin', async ({ folder, dryRun }) => {
+      const ppRoot = folder || guessProPresenterFolders().find((g) => existsSync(join(g.path, 'Playlists', 'Media')))?.path
+      if (!ppRoot) throw new Error('Could not find the ProPresenter folder on this computer. Choose it in the full ProPresenter import instead.')
+      const file = join(ppRoot, 'Playlists', 'Media')
+      if (!existsSync(file)) throw new Error('This ProPresenter folder has no media bin (Playlists/Media).')
+      const bins = parseMediaBin(decodeMediaBin(await fs.readFile(file)))
+      const result = await importMediaBins(bins, {
+        ppRoot, dryRun, library: ctx.library,
+        onProgress: (p) => api.emit('importers.ppMediaBin.progress', p)
+      })
+      if (!dryRun) api.emit('ui.notify', { level: 'success', title: 'ProPresenter media imported', detail: `${result.reduce((n, b) => n + b.imported, 0)} files in ${result.length} folders` })
+      return { bins: result }
+    }, 'local')
     api.handle('import.scan', ({ root }) => scanFolder(root), 'local')
     api.handle('import.start', ({ root, options }) => {
       const jobId = `job-${Date.now().toString(36)}`

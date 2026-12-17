@@ -4,20 +4,25 @@ import '@shared/import'
 import { defineFeature } from '../../app/feature'
 import { api, openPresentation } from '../../app/store'
 import { ImportWizard } from './Wizard'
+import { MediaBinImport } from './MediaBinImport'
 import './import.css'
 
 /** Opens the wizard from anywhere: window.dispatchEvent(new Event('reach:open-import')). */
 function ImportButton(): ReactNode {
   const [open, setOpen] = useState(false)
+  const [mediaBin, setMediaBin] = useState(false)
   useEffect(() => {
     const on = (): void => setOpen(true)
+    const onBin = (): void => setMediaBin(true)
     window.addEventListener('reach:open-import', on)
-    return () => window.removeEventListener('reach:open-import', on)
+    window.addEventListener('reach:open-pp-media-import', onBin)
+    return () => { window.removeEventListener('reach:open-import', on); window.removeEventListener('reach:open-pp-media-import', onBin) }
   }, [])
   return (
     <>
       <Button variant="ghost" onClick={() => setOpen(true)} title="Import songs, ProPresenter libraries and files" data-testid="import-open">Import</Button>
       {open && <Modal title="Import" onClose={() => setOpen(false)} width={760}><ImportWizard onClose={() => setOpen(false)} /></Modal>}
+      {mediaBin && <Modal title="ProPresenter media bin" onClose={() => setMediaBin(false)} width={620}><MediaBinImport /></Modal>}
     </>
   )
 }
@@ -36,6 +41,9 @@ function ImportSettings(): ReactNode {
     <div className="col" style={{ gap: 14 }}>
       <Panel title="Import from ProPresenter and other apps">
         <div style={{ padding: 12 }}><ImportWizard /></div>
+      </Panel>
+      <Panel title="ProPresenter media bin">
+        <div style={{ padding: 12 }}><MediaBinImport /></div>
       </Panel>
       <Panel title="Export">
         <div className="row" style={{ padding: 12, gap: 8 }}>
@@ -101,5 +109,8 @@ export default defineFeature({
   id: 'import',
   toolbar: [{ id: 'import', order: 40, component: ImportButton }],
   settings: [{ id: 'import', title: 'Import & export', order: 70, component: ImportSettings }],
-  background: [DropImport]
+  background: [DropImport],
+  commands: () => [
+    { id: 'import.ppMediaBin', title: 'Import ProPresenter media bin', keywords: 'propresenter motion backgrounds media loops', icon: 'plus', adminOnly: true, run: () => { window.dispatchEvent(new Event('reach:open-pp-media-import')) } }
+  ]
 })

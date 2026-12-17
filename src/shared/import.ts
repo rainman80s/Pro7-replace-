@@ -187,10 +187,13 @@ declare module './api' {
     'import.createCanvases': { req: { reportId: ID; names: string[] }; res: { created: string[] } }
     /** Exports. */
     'export.run': { req: ExportRequest; res: { path: string; bytes: number; warnings: string[] } }
+    /** Bring ProPresenter's Media bin (motion backgrounds) into the Reach media bin. `folder` = the ProPresenter documents folder (auto-detected when omitted). */
+    'importers.ppMediaBin': { req: { folder?: string; dryRun?: boolean }; res: { bins: { name: string; items: number; imported: number; missing: string[] }[] } }
     'export.reportText': { req: { id: ID; path: string }; res: void }
   }
   interface ApiEvents {
     'import.progress': ImportProgress
+    'importers.ppMediaBin.progress': { done: number; total: number; bin: string }
     /** A file opened from Finder / the command line was imported. */
     'import.opened': FileImportResult
     'import.done': { jobId: ID; reportId: ID; totals: ImportReport['totals']; cancelled?: boolean; error?: string }
