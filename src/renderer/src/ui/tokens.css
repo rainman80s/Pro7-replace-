@@ -18,21 +18,21 @@
   --white: #ffffff;
 
   /* surfaces: neutral greys, close to ProPresenter 7's dark theme */
-  --bg: #1e1e1e;
-  --bg-raised: #282828;
-  --bg-panel-head: #323232;
-  --bg-sunken: #161616;
-  --bg-hover: #353535;
-  --bg-active: #414141;
-  --border: #3c3c3c;
-  --border-soft: #2e2e2e;
-  --border-strong: #565656;
-  --divider: #0d0d0d;
+  --bg: #2c2c2c;
+  --bg-raised: #363636;
+  --bg-panel-head: #414141;
+  --bg-sunken: #252525;
+  --bg-hover: #444444;
+  --bg-active: #4e4e4e;
+  --border: #4a4a4a;
+  --border-soft: #3c3c3c;
+  --border-strong: #626262;
+  --divider: #1d1d1d;
 
   /* text */
   --text: #ececec;
-  --text-dim: #a8a8a8;
-  --text-faint: #727272;
+  --text-dim: #b4b4b4;
+  --text-faint: #868686;
 
   /* meaning */
   --accent: #2f7fd6;

@@ -22,15 +22,17 @@ function ShowView(): ReactNode {
   const playlist = playlists.find((p) => p.id === selectedPlaylistId)
   const bin = useBinState()
   return (
-    <div className={`show ${bin.open ? 'has-bin' : 'bin-shut'}`} style={{ ['--bin-w' as string]: `${bin.width}px` }} data-testid="show-view">
+    <div className="show" data-testid="show-view">
       <aside className="show-side">
         <ServicePanel />
         <LibraryPanel />
       </aside>
-      <SlideGrid playlist={playlist} />
-      {bin.open
-        ? <MediaBin width={bin.width} onWidth={bin.setWidth} onClose={() => bin.setOpen(false)} />
-        : <button type="button" className="bin-rail" data-testid="bin-open" onClick={() => bin.setOpen(true)} aria-label="Show the media bin"><Icon name="chevronLeft" size={14} /><span>Media</span></button>}
+      <div className="show-center">
+        <SlideGrid playlist={playlist} />
+        {bin.open
+          ? <MediaBin height={bin.height} onHeight={bin.setHeight} onClose={() => bin.setOpen(false)} />
+          : <button type="button" className="bin-rail" data-testid="bin-open" onClick={() => bin.setOpen(true)} aria-label="Show the media bin"><Icon name="chevronUp" size={14} /><span>Media</span></button>}
+      </div>
       <LivePanel />
     </div>
   )

@@ -219,7 +219,7 @@
 .modal, .drawer { box-shadow: var(--shadow-pop); }
 .menu, .toast { box-shadow: var(--shadow-pop); }
 .btn:not(.ghost):not(.primary):not(.live):not(.danger):not(:disabled) { box-shadow: var(--hl); }
-.bin-item, .mb-item { transition: transform .12s var(--ease), box-shadow .12s var(--ease), border-color .12s var(--ease); }
-.bin-item:hover, .mb-item:hover { transform: translateY(-1px); box-shadow: var(--shadow-1); }
+.mb-item { transition: transform .12s var(--ease), box-shadow .12s var(--ease), border-color .12s var(--ease); }
+.mb-item:hover { transform: translateY(-1px); box-shadow: var(--shadow-1); }
 .ctl-macro { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px rgba(0, 0, 0, .22); }
 @media (prefers-reduced-motion: reduce) { .slide:hover, .bin-item:hover, .mb-item:hover { transform: none; } }
