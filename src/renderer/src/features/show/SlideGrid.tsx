@@ -1,16 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Playlist, PlaylistItem, Presentation } from '@shared/model'
-import { groupOfSlide, orderedSlides, slideText } from '@shared/model'
+import { DEFAULT_ARRANGEMENT_NAME, groupOfSlide, orderedSlides, slideInService, slideText, type ServiceFilter, type ServiceTag } from '@shared/model'
 import { mediaUrl } from '@shared/media'
 import { MACRO_COLORS, MACRO_MIME } from '@shared/control'
 import { SlideThumb } from '@shared/render/SlideView'
 import { Badge, Button, Empty, Icon, Kbd, Slider, Spinner, Tooltip, openContextMenu } from '@ui/index'
-import { openPresentation, useApp, useLocked } from '../../app/store'
+import { api, openPresentation, useApp, useLocked } from '../../app/store'
 import { goToSlide, showMedia, useShowUi } from './actions'
 import { formatLength, itemTitle } from './logic'
 import { NotionPull } from './NotionPull'
 import { BackgroundDialog, SlideActionsDialog } from './SlideDialogs'
-import { addMacroAction, setBackground } from './slideOps'
+import { addMacroAction, editSlides, setBackground } from './slideOps'
 import { MEDIA_MIME } from './MediaBin'
 import { useRpc } from '../control/hooks'
 
@@ -37,7 +37,10 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
   useEffect(() => { if (selectedPresentationId) void loadPresentation(selectedPresentationId) }, [selectedPresentationId, loadPresentation])
 
   const arrangementId = item?.type === 'presentation' ? item.arrangementId : undefined
-  const slides = useMemo(() => (presentation ? orderedSlides(presentation, arrangementId) : []), [presentation, arrangementId])
+  const defaultArrangement = useApp((s) => s.workspace?.defaultArrangementName) ?? DEFAULT_ARRANGEMENT_NAME
+  const serviceFilter: ServiceFilter = useApp((s) => s.workspace?.serviceFilter) ?? 'all'
+  const slides = useMemo(() => (presentation ? orderedSlides(presentation, arrangementId, defaultArrangement) : []), [presentation, arrangementId, defaultArrangement])
+  const hasServiceTags = slides.some((x) => x.service && x.service !== 'both')
 
   // "Live here" = this presentation is on screen from this same place (service item, or the library).
   const liveHere = !!presentation && live.slide?.presentationId === presentation.id && (live.slide.playlistItemId ?? null) === (item?.id ?? null)
@@ -136,6 +139,12 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
         <Tooltip label="Thumbnail size">
           <span className="thumb-size"><Icon name="grid" size={14} /><Slider aria-label="Thumbnail size" min={150} max={380} step={10} value={thumbSize} onChange={(n) => setPrefs({ thumbSize: n })} style={{ width: 96 }} /></span>
         </Tooltip>
+        <div className="seg service-toggle" role="group" aria-label="Service" data-testid="service-toggle" title="Slides tagged for the other service are dimmed and skipped by Next">
+          {(['all', '1st', '2nd'] as ServiceFilter[]).map((f) => (
+            <button key={f} type="button" className={`${serviceFilter === f ? 'on' : ''} ${hasServiceTags && f !== 'all' ? 'has-tags' : ''}`} aria-pressed={serviceFilter === f} data-testid={`service-${f}`}
+              onClick={() => void api.invoke('workspace.update', { serviceFilter: f })}>{f === 'all' ? 'All' : f === '1st' ? '1st service' : '2nd service'}</button>
+          ))}
+        </div>
         {!locked && <Button icon="edit" data-testid="edit-presentation" onClick={() => openPresentation(presentation.id, 'edit')}>Edit</Button>}
       </header>
 
@@ -147,6 +156,10 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
           const isLive = i === liveIndex
           const isNext = i === nextIndex
           const label = s.label || g?.name || ''
+          const offService = !slideInService(s, serviceFilter)
+          // Action-only slide with an instruction for the operator ("CLEAR ALL", "CLICK AT - 15sec"): show it big.
+          const instruction = !!s.label?.trim() && !slideText(s).trim()
+          const setService = (tag: ServiceTag): void => void editSlides(presentation.id, [s.id], (x) => ({ ...x, service: tag === 'both' ? undefined : tag }), tag === 'both' ? 'Slide plays in both services' : `Slide only plays in the ${tag} service`)
           return (
             <Fragment key={`${s.id}-${i}`}>
             {startsGroup && g && (
@@ -156,20 +169,30 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
               </div>
             )}
             <button type="button" data-index={i} data-testid="slide"
-              className={`slide drop ${isLive ? 'live' : ''} ${isNext ? 'next' : ''} ${over === `s:${s.id}:${i}` ? 'over' : ''}`} {...dz(`s:${s.id}:${i}`, [s.id], 'this slide')} style={{ ['--group' as string]: g?.color ?? 'var(--border-strong)' }}
-              aria-label={`Slide ${i + 1}${label ? `, ${label}` : ''}: ${slideText(s).replace(/\n/g, ' / ') || 'no text'}${isLive ? ' (on screen now)' : ''}`} aria-pressed={isLive}
+              className={`slide drop ${offService ? 'off-service' : ''} ${instruction ? 'instruction' : ''} ${isLive ? 'live' : ''} ${isNext ? 'next' : ''} ${over === `s:${s.id}:${i}` ? 'over' : ''}`} {...dz(`s:${s.id}:${i}`, [s.id], 'this slide')} style={{ ['--group' as string]: g?.color ?? 'var(--border-strong)' }}
+              aria-label={`Slide ${i + 1}${label ? `, ${label}` : ''}${offService ? ` (${s.service} service only, skipped)` : ''}: ${slideText(s).replace(/\n/g, ' / ') || 'no text'}${isLive ? ' (on screen now)' : ''}`} aria-pressed={isLive}
               onClick={() => void goToSlide(presentation.id, i, { playlistId: playlist?.id, itemId: item?.id })}
               onContextMenu={(e) => openContextMenu(e, [
                 { label: 'Show this slide', icon: 'play', onSelect: () => void goToSlide(presentation.id, i, { playlistId: playlist?.id, itemId: item?.id }) },
                 locked ? null : { label: 'Edit slide', icon: 'edit', onSelect: () => openPresentation(presentation.id, 'edit', s.id), testId: 'slide-edit' },
                 locked ? null : { label: 'Edit all slides', icon: 'edit', onSelect: () => openPresentation(presentation.id, 'edit') },
                 locked ? null : { type: 'separator' },
+                locked ? null : { label: 'Only in the 1st service', icon: s.service === '1st' ? 'check' : 'clock', onSelect: () => setService('1st'), testId: 'slide-svc-1st' },
+                locked ? null : { label: 'Only in the 2nd service', icon: s.service === '2nd' ? 'check' : 'clock', onSelect: () => setService('2nd'), testId: 'slide-svc-2nd' },
+                locked || !s.service || s.service === 'both' ? null : { label: 'Both services', icon: 'close', onSelect: () => setService('both'), testId: 'slide-svc-both' },
                 locked ? null : { label: 'Slide actions…', icon: 'sparkle', onSelect: () => setDialog({ kind: 'actions', slideId: s.id }), testId: 'slide-actions' },
                 locked ? null : { label: 'Set background…', icon: 'image', onSelect: () => setDialog({ kind: 'background', slideId: s.id }), testId: 'slide-set-bg' },
                 locked || !s.background ? null : { label: 'Clear background', icon: 'close', onSelect: () => void setBackground(presentation.id, [s.id], undefined, 'this slide'), testId: 'slide-clear-bg' }
               ])}>
               <span className="slide-frame">
                 <SlideThumb checker elements={s.elements} background={s.background} size={presentation.size} />
+                {instruction && (
+                  <span className="slide-instruction" data-testid="slide-instruction">
+                    <span className="slide-instruction-text">{s.label}</span>
+                    {!!s.actions?.length && <span className="slide-instruction-acts">{s.actions.slice(0, 4).map((a) => <span key={a.id} className="slide-instruction-act"><Icon name="sparkle" size={11} />{a.type === 'macro.run' ? macroOf(a.params?.id).name : a.label || a.type}</span>)}</span>}
+                  </span>
+                )}
+                {!!s.service && s.service !== 'both' && <Badge tone="outline" className="slide-svc">{s.service} only</Badge>}
                 {isLive && <Badge tone="live" className="slide-flag">Live</Badge>}
                 {isNext && <Badge tone="outline" className="slide-flag">Next</Badge>}
               </span>
@@ -177,7 +200,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
                 <span className="slide-num">{i + 1}</span>
                 <span className={`slide-group truncate ${startsGroup ? 'first' : ''}`}>{label}</span>
                 {!!s.notes?.trim() && <Tooltip label={s.notes}><span className="slide-note" data-testid="slide-note"><Icon name="note" size={12} /></span></Tooltip>}
-                {!!s.actions?.length && (
+                {!!s.actions?.length && !instruction && (
                   <Tooltip label={s.actions.map((a) => (a.type === 'macro.run' ? `Macro: ${macroOf(a.params?.id).name}` : a.label || a.type)).join(', ')}>
                     <span className="slide-acts" data-testid="slide-actions-badge">
                       {s.actions.slice(0, 3).map((a) => <span key={a.id} className="slide-act-dot" style={{ background: a.type === 'macro.run' ? macroOf(a.params?.id).color : 'var(--text-faint)' }} />)}

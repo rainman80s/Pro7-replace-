@@ -1,3 +1,4 @@
+import { serviceTagFromName } from '@shared/service'
 import { createHash } from 'node:crypto'
 import type { Arrangement, Presentation, Slide, SlideAction, SlideGroup, TextElement } from '@shared/model'
 import { DEFAULT_SIZE } from '@shared/model'
@@ -147,6 +148,8 @@ export function convertDecodedPresentation(doc: PB, opts: PP7ConvertOptions = {}
     if (split.active.length) slide.actions = split.active
     if (split.disabled.length) { ext.disabledActions = split.disabled; ctx.note('action.disabled', split.disabled.length) }
     if (cue.name && !slide.label) slide.label = cue.name
+    const svc = serviceTagFromName(`${cue.name ?? ''} ${slide.label ?? ''}`)
+    if (svc) slide.service = svc
     if (anyCueEnabledFlag && !cue.isEnabled) slide.enabled = false
     const hk = hotKeyOf(cue.hot_key)
     if (hk) slide.hotKey = hk

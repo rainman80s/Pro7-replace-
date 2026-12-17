@@ -171,7 +171,13 @@ export interface Slide {
   hotKey?: string
   /** Seconds until auto-advance (0/undefined = manual). */
   autoAdvance?: number
+  /** Which service this slide is for ('both' / undefined = every service). */
+  service?: ServiceTag
 }
+
+export type ServiceTag = '1st' | '2nd' | 'both'
+/** The operator's current service: only slides for it are played; 'all' plays everything. */
+export type ServiceFilter = 'all' | '1st' | '2nd'
 
 export interface SlideVariant {
   elements: SlideElement[]
@@ -515,6 +521,12 @@ export interface WorkspaceConfig {
   copyright?: { ccliLicense?: string; template?: string; show?: boolean }
   /** Theme applied to new presentations (see src/shared/themes.ts). */
   defaultThemeId?: ID
+  /** Arrangement a presentation uses by default when it has one with this name (default "Reach"). */
+  defaultArrangementName?: string
+  /** Group name → colour overrides (merged over the built-in scheme; see shared/group-colors.ts). */
+  groupColors?: Record<string, string>
+  /** Which service is being run: slides tagged for the other service are dimmed and skipped. */
+  serviceFilter?: ServiceFilter
 }
 
 /* ───────────────────────────── Helpers ───────────────────────────── */
@@ -535,9 +547,28 @@ export function textToParagraphs(text: string): Paragraph[] {
   return text.split('\n').map((line) => ({ runs: [{ text: line }] }))
 }
 
+export const DEFAULT_ARRANGEMENT_NAME = 'Reach'
+
+/** True if the slide should play in the given service (untagged slides play in every service). */
+export function slideInService(slide: Pick<Slide, 'service'>, filter: ServiceFilter | undefined): boolean {
+  if (!filter || filter === 'all') return true
+  const t = slide.service
+  return !t || t === 'both' || t === filter
+}
+
+/**
+ * Which arrangement plays: an explicit one (service item) wins, then the one named like the workspace
+ * default ("Reach"), then the presentation's own active choice.
+ */
+export function pickArrangement(p: Pick<Presentation, 'arrangements' | 'activeArrangementId'>, arrangementId?: ID, defaultName?: string): Arrangement | undefined {
+  const byId = (id?: ID): Arrangement | undefined => (id ? p.arrangements.find((a) => a.id === id) : undefined)
+  const named = defaultName?.trim() ? p.arrangements.find((a) => a.name.trim().toLowerCase() === defaultName.trim().toLowerCase()) : undefined
+  return byId(arrangementId) ?? named ?? byId(p.activeArrangementId)
+}
+
 /** Slides in playback order for an arrangement (or document order if none). */
-export function orderedSlides(p: Presentation, arrangementId?: ID): Slide[] {
-  const arr = p.arrangements.find((a) => a.id === (arrangementId ?? p.activeArrangementId))
+export function orderedSlides(p: Presentation, arrangementId?: ID, defaultName?: string): Slide[] {
+  const arr = pickArrangement(p, arrangementId, defaultName)
   const byId = new Map(p.slides.map((s) => [s.id, s]))
   if (!arr) return p.slides.filter((s) => s.enabled !== false)
   const out: Slide[] = []
@@ -550,6 +581,12 @@ export function orderedSlides(p: Presentation, arrangementId?: ID): Slide[] {
     }
   }
   return out
+}
+
+/** Next index from `from` in `dir` whose slide plays in the service, or -1 if none. Index space is the full ordered list. */
+export function stepIndex(slides: Pick<Slide, 'service'>[], from: number, dir: 1 | -1, filter: ServiceFilter | undefined): number {
+  for (let i = from + dir; i >= 0 && i < slides.length; i += dir) if (slideInService(slides[i], filter)) return i
+  return -1
 }
 
 export function groupOfSlide(p: Presentation, slideId: ID): SlideGroup | undefined {

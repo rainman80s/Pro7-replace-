@@ -5,6 +5,7 @@
  *   lyrics.settings / lyrics.setSettings                    workspace doc `lyricFormat`
  * Other import paths (ProPresenter import, Planning Center, pasted lyrics) can call `autoCorrectImported(p)`.
  */
+import { applyGroupColors } from '@shared/group-colors'
 import type { ID, Presentation } from '@shared/model'
 import {
   correctPresentation, formatPresentation, resolveLyricFormat, DEFAULT_LYRIC_FORMAT_DOC,
@@ -41,6 +42,7 @@ export async function lyricSettings(): Promise<LyricFormatDoc> {
  * the setting is off or nothing needed fixing; the caller saves it.
  */
 export async function autoCorrectImported(p: Presentation): Promise<Presentation> {
+  p = applyGroupColors(p, workspace.config?.groupColors) // groups without a colour take the workspace scheme
   const s = await lyricSettings()
   if (!s.autoCorrectImported || (p.kind && p.kind !== 'song')) return p
   return correctPresentation(p, s.format.corrector).presentation

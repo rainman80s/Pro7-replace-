@@ -219,3 +219,16 @@
 .svc-item.fill-over { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
 .notion-hint { flex-basis: 100%; margin: 4px 0 0; font-size: 12.5px; color: var(--text-dim); }
 .notion-hint .link { all: unset; cursor: pointer; color: var(--accent-text); text-decoration: underline; }
+
+/* ── service variants + operator-instruction slides ── */
+.service-toggle { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; flex: none; }
+.service-toggle button { padding: 5px 10px; font-size: 12px; background: transparent; border: 0; color: var(--text-dim, var(--text)); cursor: pointer; }
+.service-toggle button + button { border-left: 1px solid var(--border-strong); }
+.service-toggle button.on { background: var(--accent); color: #fff; }
+.slide.off-service { opacity: .35; filter: grayscale(.8); }
+.slide.off-service:hover { opacity: .7; }
+.slide-svc { position: absolute; top: 8px; right: 8px; }
+.slide-instruction { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; background: rgba(20, 20, 20, .72); color: #fff; text-align: center; }
+.slide-instruction-text { font-weight: 800; font-size: clamp(13px, 2.2vw, 26px); line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.slide-instruction-acts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.slide-instruction-act { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); }

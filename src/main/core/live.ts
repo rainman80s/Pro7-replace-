@@ -1,5 +1,5 @@
 import type { ID, LayerId, LiveMedia, LiveSlide, LiveState, Macro, Presentation, SlideAction, TimerState } from '@shared/model'
-import { emptyLiveState, orderedSlides } from '@shared/model'
+import { DEFAULT_ARRANGEMENT_NAME, emptyLiveState, orderedSlides, stepIndex } from '@shared/model'
 import { api } from './api'
 import { library } from './library'
 import { workspace } from './workspace'
@@ -59,10 +59,18 @@ class Live {
     for (const a of m.actions) await this.runAction(a)
   }
 
+  private arrangementName(): string {
+    return workspace.config?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME
+  }
+
+  private ordered(p: Presentation, arrangementId?: ID) {
+    return orderedSlides(p, arrangementId, this.arrangementName())
+  }
+
   goToSlide(req: { presentationId: ID; slideId?: ID; index?: number; playlistId?: ID; playlistItemId?: ID; arrangementId?: ID }): LiveState {
     const p = library.get(req.presentationId)
     if (!p) throw new Error('Presentation not found')
-    const slides = orderedSlides(p, req.arrangementId)
+    const slides = this.ordered(p, req.arrangementId)
     let index = req.index ?? (req.slideId ? slides.findIndex((s) => s.id === req.slideId) : 0)
     // A slide that's disabled / not in the arrangement can still be clicked.
     let slide = slides[index]
@@ -72,7 +80,8 @@ class Live {
     }
     if (!slide) throw new Error('Slide not found')
     this.cursor = { presentationId: p.id, arrangementId: req.arrangementId, playlistId: req.playlistId, playlistItemId: req.playlistItemId }
-    const next = index >= 0 && slides[index + 1] ? { slide: slides[index + 1], index: index + 1 } : null
+    const ni = index >= 0 ? stepIndex(slides, index, 1, workspace.config?.serviceFilter) : -1
+    const next = ni >= 0 ? { slide: slides[ni], index: ni } : null
     const ls: LiveSlide = {
       presentationId: p.id, presentationTitle: p.title, slideId: slide.id, index, slide, size: p.size, build: 0, next,
       playlistId: req.playlistId, playlistItemId: req.playlistItemId, transition: slide.transition
@@ -94,8 +103,10 @@ class Live {
     this.autoAdvanceTimer = setTimeout(() => {
       const layer = p.kind === 'announcement' ? this.state.announcement : this.state.slide
       if (layer?.presentationId !== p.id) return
-      const slides = orderedSlides(p, this.cursor?.arrangementId)
-      const nextIndex = (layer.index + 1) % slides.length
+      const slides = this.ordered(p, this.cursor?.arrangementId)
+      const filter = workspace.config?.serviceFilter
+      let nextIndex = stepIndex(slides, layer.index, 1, filter)
+      if (nextIndex < 0) nextIndex = Math.max(0, stepIndex(slides, -1, 1, filter))
       this.goToSlide({ ...this.cursor!, presentationId: p.id, index: nextIndex })
     }, seconds * 1000)
   }
@@ -110,10 +121,10 @@ class Live {
     if (delta === 1 && (cur.build ?? 0) < maxBuild) {
       return this.mutate((s) => { s.slide = { ...cur, build: (cur.build ?? 0) + 1 } })
     }
-    const slides = orderedSlides(p, this.cursor.arrangementId)
-    const index = cur.index + delta
-    if (index < 0) return this.state
-    if (index >= slides.length) {
+    const slides = this.ordered(p, this.cursor.arrangementId)
+    const index = stepIndex(slides, cur.index, delta, workspace.config?.serviceFilter)
+    if (index < 0 && delta === -1) return this.state
+    if (index < 0) {
       // End of this item: hand off to the playlist feature if someone listens.
       this.onEndOfPresentation?.(this.cursor)
       return this.state
