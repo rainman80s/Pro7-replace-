@@ -1,4 +1,5 @@
 import { defineFeature } from '../../app/feature'
+import { ClearGroupsSettings } from './ClearGroups'
 import { AudioPanel } from './AudioPanel'
 import { HotkeysHost, HotkeysSettings } from './Hotkeys'
 import { MacrosPanel, MacrosSettings } from './Macros'
@@ -24,6 +25,7 @@ export default defineFeature({
     { id: 'control-midi', title: 'MIDI', order: 60, component: MidiSettings },
     { id: 'control-hotkeys', title: 'Keyboard shortcuts', order: 61, component: HotkeysSettings },
     { id: 'control-remote', title: 'Remote & API', order: 62, component: RemoteSettings },
+    { id: 'control-clear-groups', title: 'Clear groups', order: 62.5, component: ClearGroupsSettings },
     { id: 'control-macros', title: 'Macros & automations', order: 63, component: MacrosSettings }
   ],
   background: [HotkeysHost]

@@ -248,7 +248,7 @@ export function countdownSlide(timerName: string, heading: string, size: Size): 
 
 /* ───────────────────────────── Actions & macros ───────────────────────────── */
 
-export type ParamKind = 'text' | 'longtext' | 'number' | 'boolean' | 'select' | 'timer' | 'macro' | 'message' | 'prop' | 'audioPlaylist' | 'duration' | 'json'
+export type ParamKind = 'text' | 'longtext' | 'number' | 'boolean' | 'select' | 'timer' | 'macro' | 'message' | 'prop' | 'audioPlaylist' | 'duration' | 'json' | 'clearGroup' | 'media' | 'obsScene'
 
 export interface ParamSpec {
   key: string

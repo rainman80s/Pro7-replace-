@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import type { Playlist, PlaylistItem } from '@shared/model'
+import type { Playlist, PlaylistItem, SlideAction } from '@shared/model'
 import { Badge, Button, ColorInput, Drawer, Empty, Field, Icon, IconButton, Input, Menu, Modal, NumberInput, TextArea, confirm, openContextMenu, toast, useDragReorder, type IconName, type MenuItems } from '@ui/index'
+import { ActionList } from '../control/ActionList'
 import { api, openPresentation, useApp, useLocked } from '../../app/store'
 import { addPresentationToService, removeFromService, savePlaylist, selectItem, startItem, useShowUi } from './actions'
 import { buildTimeline, comingSunday, duplicateItem, duplicateService, formatClock, formatLength, formatServiceDate, headerItem, insertItem, itemTitle, moveItemTo, newId, newService, placeholderItem, uniqueName, updateItem } from './logic'
@@ -222,6 +223,7 @@ function ItemDetails({ playlist, itemId, onClose }: { playlist: Playlist; itemId
     const clean = { ...draft }
     for (const k of ['title', 'notes', 'hint', 'time', 'color']) if (typeof clean[k] === 'string' && !(clean[k] as string).trim()) clean[k] = item.type === 'presentation' || k !== 'title' ? undefined : item.type === 'header' ? 'Section' : 'To be added'
     if (!clean.length) clean.length = undefined
+    for (const k of ['startActions', 'endActions']) { const l = ((clean[k] as SlideAction[] | undefined) ?? []).filter((a) => a.type); clean[k] = l.length ? l : undefined }
     if (item.type === 'presentation') { const list = people.split(',').map((x) => x.trim()).filter(Boolean); clean.people = list.length ? list : undefined }
     void savePlaylist(updateItem(playlist, item.id, clean as Partial<PlaylistItem>))
     onClose()
@@ -244,6 +246,10 @@ function ItemDetails({ playlist, itemId, onClose }: { playlist: Playlist; itemId
         <Field label="Length" hint="Used for the running times in the service order.">
           <NumberInput value={Math.round((((draft.length as number | undefined) ?? 0) / 60) * 2) / 2} min={0} max={600} step={0.5} suffix="min" style={{ width: 130 }} onChange={(n) => set({ length: Math.round(n * 60) })} />
         </Field>
+        {(item.type === 'presentation' || item.type === 'media') && <>
+          <Field label="When this item starts" hint="Runs when this item goes live, before its first slide's own actions."><ActionList actions={draft.startActions as SlideAction[] | undefined} onChange={(startActions) => set({ startActions })} /></Field>
+          <Field label="When this item ends" hint="Runs when something else replaces it, or the screen is cleared."><ActionList actions={draft.endActions as SlideAction[] | undefined} onChange={(endActions) => set({ endActions })} /></Field>
+        </>}
         {item.type !== 'media' && <Field label="Notes" hint="Shown under the item in the service list."><TextArea rows={3} value={str('notes')} onChange={(e) => set({ notes: e.target.value })} /></Field>}
       </div>
     </Drawer>

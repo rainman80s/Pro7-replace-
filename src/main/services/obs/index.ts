@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import type { IntegrationStatus } from '@shared/integrations'
 import { defineService } from '../../core/service'
+import { P, describeActionType } from '../macros/lib'
 
 declare module '@shared/api' {
   interface ApiMethods {
@@ -94,8 +95,26 @@ export default defineService({
       return status()
     }, 'local')
     api.handle('obs.disconnect', () => { client?.close(); client = null; local.set('obs.url', undefined); local.setSecret('obs.password', null); scenes = [] }, 'local')
+    describeActionType({
+      type: 'obs.setScene', label: 'OBS: switch scene', category: 'Network', description: 'Change the scene OBS is sending out.',
+      params: [{ key: 'scene', label: 'Scene', kind: 'obsScene' }]
+    })
+    describeActionType({
+      type: 'obs.request', label: 'OBS: start / stop stream or recording', category: 'Network',
+      params: [
+        P.select('requestType', 'Do', [
+          { value: 'StartStream', label: 'Start streaming' }, { value: 'StopStream', label: 'Stop streaming' }, { value: 'ToggleStream', label: 'Start / stop streaming' },
+          { value: 'StartRecord', label: 'Start recording' }, { value: 'StopRecord', label: 'Stop recording' }, { value: 'ToggleRecord', label: 'Start / stop recording' },
+          { value: 'SaveReplayBuffer', label: 'Save replay' }, { value: '__custom', label: 'Something else (advanced)…' }
+        ], { default: 'StartStream' }),
+        P.text('customRequest', 'OBS request name', { hint: 'e.g. SetCurrentSceneCollection', when: { key: 'requestType', in: ['__custom'] } }),
+        { key: 'requestData', label: 'Request data (JSON)', kind: 'json', optional: true, hint: '{"sceneName":"Main"}', when: { key: 'requestType', in: ['__custom'] } }
+      ]
+    })
     live.registerAction('obs.setScene', async (p) => { await get().request('SetCurrentProgramScene', { sceneName: String(p.scene ?? p.sceneName ?? '') }) })
-    live.registerAction('obs.request', async (p) => { await get().request(String(p.requestType), (p.requestData as Record<string, unknown>) ?? undefined) })
+    live.registerAction('obs.request', async (p) => { const type = p.requestType === '__custom' ? String(p.customRequest ?? '') : String(p.requestType ?? 'StartStream')
+      if (!type) throw new Error('Choose what OBS should do')
+      await get().request(type, typeof p.requestData === 'object' ? (p.requestData as Record<string, unknown>) ?? undefined : undefined) })
     this.dispose = () => client?.close()
   }
 })

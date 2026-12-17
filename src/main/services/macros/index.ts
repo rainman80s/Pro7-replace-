@@ -72,7 +72,7 @@ function registerCoreActions(): void {
   })
   describeActionType({
     type: 'media.play', label: 'Play media', category: 'Media',
-    params: [P.select('layer', 'Layer', ['background', 'video', 'audio'], { default: 'background' }), { key: 'media', label: 'Media', kind: 'json' }, P.bool('loop', 'Loop', { optional: true })]
+    params: [P.select('layer', 'Layer', ['background', 'video', 'audio'], { default: 'background' }), { key: 'media', label: 'Media', kind: 'media' }, P.bool('loop', 'Loop', { optional: true })]
   })
   describeActionType({ type: 'stage.message', label: 'Set stage message', category: 'Stage', params: [P.text('text', 'Message')] })
 

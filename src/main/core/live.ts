@@ -1,5 +1,6 @@
 import type { ID, LayerId, LiveMedia, LiveSlide, LiveState, Macro, Presentation, SlideAction, TimerState } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, emptyLiveState, orderedSlides, stepIndex } from '@shared/model'
+import { cueSequence, playlistItemOf, type CueSide } from '@shared/cue-actions'
 import { api } from './api'
 import { library } from './library'
 import { workspace } from './workspace'
@@ -39,6 +40,7 @@ class Live {
   }
 
   async runAction(action: SlideAction): Promise<void> {
+    if (!action.type) return
     const h = this.actionHandlers.get(action.type)
     if (!h) return void console.warn('[live] no handler for action', action.type)
     const run = async (): Promise<void> => {
@@ -102,13 +104,31 @@ class Live {
       playlistId: req.playlistId, playlistItemId: req.playlistItemId, transition: slide.transition
     }
     const isAnnouncement = p.kind === 'announcement'
+    const prev = this.cueSide(isAnnouncement ? this.state.announcement : this.state.slide)
     this.mutate((s) => {
       if (isAnnouncement) { s.announcement = ls; delete s.cleared.announcement }
       else { s.slide = ls; delete s.cleared.slide }
     })
-    for (const a of slide.actions ?? []) void this.runAction(a)
+    this.runCues(prev, this.cueSide(ls))
     this.scheduleAutoAdvance(slide.autoAdvance, p)
     return this.state
+  }
+
+  /** What the cue sequencer needs to know about a live slide (its presentation, service item and the slide as shown). */
+  private cueSide(ls: LiveSlide | null): CueSide | null {
+    if (!ls) return null
+    const pres = ls.presentationId ? library.get(ls.presentationId) : null
+    const pl = ls.playlistId ? library.getPlaylist(ls.playlistId) : null
+    return { presentation: pres, slide: ls.slide, item: playlistItemOf(pl, ls.playlistItemId) }
+  }
+
+  private cueDepth = 0
+  /** Fire exit / end / start / enter actions for a slide change, in order. Nested changes made by the actions themselves are capped. */
+  runCues(prev: CueSide | null, next: CueSide | null): void {
+    const list = cueSequence(prev, next)
+    if (!list.length || this.cueDepth >= 3) return
+    this.cueDepth++
+    try { for (const a of list) void this.runAction(a) } finally { this.cueDepth-- }
   }
 
   private scheduleAutoAdvance(seconds: number | undefined, p: Presentation): void {
@@ -179,6 +199,17 @@ class Live {
   }
 
   clear(layer: LayerId | 'all' | 'audio'): LiveState {
+    // Slides that go away run their "when leaving" / end-of-presentation actions.
+    const leaving: LiveSlide[] = []
+    if ((layer === 'slide' || layer === 'all') && this.state.slide) leaving.push(this.state.slide)
+    if (layer === 'announcement' && this.state.announcement) leaving.push(this.state.announcement)
+    const prevs = leaving.map((l) => this.cueSide(l))
+    const st = this.clearNow(layer)
+    for (const p of prevs) this.runCues(p, null)
+    return st
+  }
+
+  private clearNow(layer: LayerId | 'all' | 'audio'): LiveState {
     return this.mutate((s) => {
       const clearOne = (l: LayerId | 'audio'): void => {
         if (l === 'slide') s.slide = null

@@ -271,7 +271,7 @@ try {
   await win.evaluate(() => window.reachBridge.invoke('macros.save', { macro: { name: 'Walk-in', color: '#3886CE', actions: [] } }))
   await win.waitForSelector(tid('macro-tile'), { timeout: 8000 })
   const macroId = await win.evaluate(async () => (await window.reachBridge.invoke('macros.list')).find((m) => m.name === 'Walk-in').id)
-  await win.locator(tid('macro-tile')).first().dragTo(win.locator(tid('slide')).nth(2))
+  await win.locator(tid('macro-tile')).filter({ hasText: 'Walk-in' }).first().dragTo(win.locator(tid('slide')).nth(2))
   await win.waitForFunction(async (id) => (await window.reachBridge.invoke('library.get', { id })).slides.some((s) => s.actions?.some((a) => a.type === 'macro.run')), agId, { timeout: 8000 })
   const act = (await getPres()).slides.flatMap((s) => s.actions ?? []).find((a) => a.type === 'macro.run')
   if (act.params?.id !== macroId) throw new Error('macro action should point at the dragged macro')

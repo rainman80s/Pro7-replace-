@@ -15,12 +15,16 @@ export function HotkeysHost(): ReactNode {
   useEffect(() => {
     let doc: Awaited<ReturnType<typeof api.invoke<'hotkeys.get'>>> | null = null
     const load = (): void => { void api.invoke('hotkeys.get').then((d) => { doc = d }).catch(() => {}) }
-    load()
-    const off = api.on('workspace.docChanged', ({ name }) => { if (name === 'hotkeys') load() })
+    let groups: { id: string; hotKey?: string }[] = []
+    const loadGroups = (): void => { void api.invoke('clearGroups.list').then((g) => { groups = g }).catch(() => {}) }
+    load(); loadGroups()
+    const off = api.on('workspace.docChanged', ({ name }) => { if (name === 'hotkeys') load(); if (name === 'clearGroups') loadGroups() })
     const onKey = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.repeat || typing(e.target) || document.querySelector('.modal')) return
       const key = keyName(e)
       if (!key) return
+      const grp = groups.find((g) => g.hotKey && g.hotKey.toLowerCase() === key.toLowerCase())
+      if (grp) { e.preventDefault(); void api.invoke('clearGroups.run', { id: grp.id }).catch(() => {}); return }
       const hit = doc?.bindings.find((b) => b.key.toLowerCase() === key.toLowerCase())
       if (hit) { e.preventDefault(); void api.invoke('live.runAction', hit.action).catch(() => {}); return }
       if (doc?.clicker !== false && (key === 'PageUp')) { e.preventDefault(); void api.invoke('live.prev'); return }

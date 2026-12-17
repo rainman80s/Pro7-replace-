@@ -38,6 +38,15 @@ export function formatDuration(sec: number): string {
   return `${neg ? '-' : ''}${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${ss}`
 }
 
+/** Fixed layouts for timer tokens: 4:09 → "04:09" (mm:ss, minutes may pass 59) or "0:04:09" (h:mm:ss). */
+export function formatTimerFixed(sec: number, format: 'mm:ss' | 'h:mm:ss'): string {
+  const neg = sec < 0
+  const s = Math.abs(Math.ceil(sec))
+  const ss = String(s % 60).padStart(2, '0')
+  if (format === 'mm:ss') return `${neg && s > 0 ? '-' : ''}${String(Math.floor(s / 60)).padStart(2, '0')}:${ss}`
+  return `${neg && s > 0 ? '-' : ''}${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${ss}`
+}
+
 export function useNow(intervalMs = 250, active = true): number {
   const [now, setNow] = useState(serverNow())
   useEffect(() => {
@@ -66,8 +75,10 @@ export function liveTokens(live: LiveState, now: number): Tokens {
   }
   for (const tm of live.timers) {
     const v = formatDuration(timerSeconds(tm, now))
+    const sec = timerSeconds(tm, now)
     t[`timer:${tm.id}`] = v
     t[`timer:${tm.name}`] = v
+    for (const f of ['mm:ss', 'h:mm:ss'] as const) { t[`timer:${tm.id}|${f}`] = formatTimerFixed(sec, f); t[`timer:${tm.name}|${f}`] = formatTimerFixed(sec, f) }
   }
   if (live.timers[0]) t.timer = formatDuration(timerSeconds(live.timers[0], now))
   return t

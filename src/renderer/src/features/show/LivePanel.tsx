@@ -6,6 +6,7 @@ import { LiveCanvas } from '@shared/render/LiveCanvas'
 import { Badge, Button, ErrorBoundary, Icon, Kbd, Panel, Tooltip } from '@ui/index'
 import { allShowPanels } from '../../app/registry'
 import { useApp } from '../../app/store'
+import { ClearGroupButtons } from '../control/ClearGroups'
 import { advanceOrReveal } from './advanceGuard'
 import { clearAll, clearMedia, clearSlide, peekNext, retreat, toggleBlackout, toggleLogo } from './actions'
 
@@ -82,6 +83,7 @@ export function LivePanel(): ReactNode {
         <ClearButton label="Clear media" what={sum.media} testId="clear-media" icon="video" onClick={() => void clearMedia()} detail="Removes the background, video and audio. A background built into the slide itself goes with Clear slide" />
         <ClearButton label="Clear all" what={anything ? 'everything' : null} testId="clear-all" icon="close" danger onClick={() => void clearAll()} detail={sum.extras.length ? `Also clears ${sum.extras.join(', ')}` : undefined} />
       </section>
+      <ClearGroupButtons />
       <div className="row flags">
         <Button size="sm" icon="logo" active={live.logo} data-testid="toggle-logo" className="grow" onClick={() => void toggleLogo()}>Logo</Button>
         <Button size="sm" icon="blackout" active={live.blackout} data-testid="toggle-black" className="grow" onClick={() => void toggleBlackout()}>Black screen</Button>
