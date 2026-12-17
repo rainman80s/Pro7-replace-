@@ -10,13 +10,13 @@ export const MEDIA_MIME = 'application/x-reach-media'
 const num = (k: string, d: number): number => { try { return Number(localStorage.getItem(k)) || d } catch { return d } }
 const flag = (k: string, d: boolean): boolean => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1' } catch { return d } }
 const store = (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* private window */ } }
-const MIN_H = 150
+const MIN_H = 120
 const MAX_H = 640
 
 /** Persisted open/closed + height of the media bin docked under the slides (ProPresenter's layout). */
 export function useBinState(): { open: boolean; height: number; setOpen(o: boolean): void; setHeight(h: number): void } {
   const [open, o] = useState(() => flag('reach.bin.open', true))
-  const [height, h] = useState(() => Math.min(MAX_H, Math.max(MIN_H, num('reach.bin.height', 250))))
+  const [height, h] = useState(() => Math.min(MAX_H, Math.max(MIN_H, num('reach.bin.height', typeof window !== 'undefined' && window.innerHeight < 800 ? 170 : 250))))
   return {
     open, height,
     setOpen: (v) => { o(v); store('reach.bin.open', v ? '1' : '0') },

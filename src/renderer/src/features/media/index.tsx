@@ -58,7 +58,7 @@ function MediaView(): ReactNode {
   const folders = useMemo(() => [...new Set(media.map((m) => m.folder).filter((f): f is string => !!f))].sort(), [media])
   const needle = q.trim().toLowerCase()
   const items = media.filter((m) =>
-    (folder === '*' || (folder === '' ? !m.folder : folder === '#audio' ? m.kind === 'audio' : m.folder === folder)) &&
+    (folder === '*' || (folder === '~motion' ? m.kind === 'video' : folder === '' ? !m.folder : folder === '#audio' ? m.kind === 'audio' : m.folder === folder)) &&
     (!needle || m.name.toLowerCase().includes(needle) || m.tags?.some((t) => t.toLowerCase().includes(needle))))
   const current = media.find((m) => m.id === sel)
   const onAir = (m: MediaItem): boolean => [live.background, live.video, live.audio].some((l) => l?.media.src === m.src)
@@ -68,7 +68,7 @@ function MediaView(): ReactNode {
     setOver(false)
     const files = [...e.dataTransfer.files]
     if (!files.length) return
-    const n = await uploadFiles(files, folder !== '*' && folder !== '' && folder !== '#audio' ? folder : undefined)
+    const n = await uploadFiles(files, folder !== '*' && folder !== '' && folder !== '#audio' && folder !== '~motion' ? folder : undefined)
     if (n) toast(`Imported ${n} file${n === 1 ? '' : 's'}`, 'success')
   }
 
@@ -76,8 +76,8 @@ function MediaView(): ReactNode {
     <div className="mb-root" data-testid="media-view">
       <aside className="mb-side">
         <div className="mb-kicker">Media</div>
-        {[['*', 'All media'], ['', 'Unfiled'], ...folders.map((f) => [f, f]), ['#audio', 'Audio']].map(([id, name]) => (
-          <button key={id} className={`mb-folder ${folder === id ? 'on' : ''}`} onClick={() => setFolder(id)}>{name}<span className="dim">{id === '*' ? media.length : id === '#audio' ? media.filter((m) => m.kind === 'audio').length : media.filter((m) => (id === '' ? !m.folder : m.folder === id)).length}</span></button>
+        {[['*', 'All media'], ['~motion', 'Motion backgrounds'], ['', 'Unfiled'], ...folders.map((f) => [f, f]), ['#audio', 'Audio']].map(([id, name]) => (
+          <button key={id} className={`mb-folder ${folder === id ? 'on' : ''}`} onClick={() => setFolder(id)}>{name}<span className="dim">{id === '*' ? media.length : id === '~motion' ? media.filter((m) => m.kind === 'video').length : id === '#audio' ? media.filter((m) => m.kind === 'audio').length : media.filter((m) => (id === '' ? !m.folder : m.folder === id)).length}</span></button>
         ))}
         <Button size="sm" variant="ghost" onClick={() => { const n = prompt('New folder name'); if (n?.trim()) setFolder(n.trim()) }}>+ Folder</Button>
       </aside>
@@ -87,16 +87,16 @@ function MediaView(): ReactNode {
           <div className="grow" />
           <input type="range" min={110} max={320} value={size} onChange={(e) => { setSize(Number(e.target.value)); localStorage.setItem('reach.media.size', e.target.value) }} title="Thumbnail size" />
           <Button data-testid="media-ascii-new" onClick={() => setStudio('new')}>New ASCII background…</Button>
-          <Button variant="primary" data-testid="media-import" onClick={() => void importFromDisk(['image', 'video', 'audio']).then((l) => l.length && toast(`Imported ${l.length}`, 'success'))}>Import…</Button>
+          <Button variant="primary" data-testid="media-import" onClick={() => void importFromDisk(['image', 'video', 'audio']).then((l) => l.length && toast(`Imported ${l.length}`, 'success'))}>Add files…</Button>
         </div>
         {!items.length
-          ? <Empty title={media.length ? 'Nothing matches' : 'Your media bin is empty'}>Drag images, videos and songs here from Finder, or press Import.</Empty>
+          ? <Empty title={media.length ? 'Nothing matches' : 'Your media bin is empty'}>Drag images, videos and songs here from Finder, or press Add files.</Empty>
           : (
             <div className="mb-grid scroll" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }}>
               {items.map((m) => (
                 <div key={m.id} className={`mb-item ${sel === m.id ? 'sel' : ''} ${onAir(m) ? 'live' : ''}`} data-testid="media-item" draggable
                   onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify(m)); e.dataTransfer.effectAllowed = 'copy' }}
-                  onClick={() => { setSel(m.id); playMedia(m) }} title="Click to show · select to edit properties">
+                  onClick={() => setSel(m.id)} onDoubleClick={() => playMedia(m)} title="Click to select · double-click to show on the screens">
                   <MediaThumb item={m} />
                   <div className="mb-name">
                     <span>{m.name}</span>
@@ -110,7 +110,7 @@ function MediaView(): ReactNode {
         {studio && <AsciiStudio existing={studio === 'new' ? undefined : studio} onClose={() => setStudio(null)} onSaved={(m) => setSel(m.id)} />}
       </section>
       <aside className="mb-props">
-        {current ? <Props key={current.id} item={current} folders={folders} onRemoved={() => setSel(null)} onEdit={() => setStudio(current)} /> : <div className="dim" style={{ padding: 16 }}>Click an item to show it on screen. Its settings appear here.</div>}
+        {current ? <Props key={current.id} item={current} folders={folders} onRemoved={() => setSel(null)} onEdit={() => setStudio(current)} /> : <div className="dim" style={{ padding: 16 }}>Click an item to preview it and see its settings here. Double-click, or press Show now, to put it on the screens.</div>}
       </aside>
     </div>
   )

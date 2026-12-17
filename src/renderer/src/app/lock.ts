@@ -9,7 +9,7 @@ export function lockForVolunteers(): void {
   setLocked(true)
   const s = useApp.getState()
   if (s.view !== 'show') s.setView('show')
-  toast('Volunteer mode is on', 'info', 'Editing and settings are tucked away. Use the lock at the top right to switch back.')
+  toast('Volunteer mode is on', 'info', 'Editing and settings are tucked away. Use the lock at the top right to switch back.', undefined, 3000)
 }
 
 /** Leave Volunteer mode, asking for the PIN when one is set. Resolves true if unlocked. */

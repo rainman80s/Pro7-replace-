@@ -334,8 +334,13 @@ class Library {
         while (await fs.stat(join(dir, name)).then(() => true, () => false)) {
           name = `${basename(path, extname(path))}-${++n}${extname(path)}`
         }
-        workspace.markOwnWrite(join(dir, name))
-        await fs.copyFile(path, join(dir, name))
+        // Copy to a temp name and rename, so the file is never visible (to outputs, thumbnails, watchers) half-written.
+        const target = join(dir, name)
+        const tmp = join(dir, `.${name}.part`)
+        workspace.markOwnWrite(target)
+        workspace.markOwnWrite(tmp)
+        await fs.copyFile(path, tmp)
+        await fs.rename(tmp, target)
         src = 'workspace:' + [folder, name].filter(Boolean).join('/')
       } else {
         src = 'file:' + path

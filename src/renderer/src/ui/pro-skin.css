@@ -25,8 +25,9 @@
 .app .statusbar { background: var(--bg-raised); border-top: 1px solid var(--divider); font: 11px/1 var(--font-ui); }
 .app .status-item { height: 18px; }
 @media (max-width: 1440px) { .app .nav-item { min-width: 50px; padding: 0 6px; } }
-/* Narrow windows hide the labels, so the toolbar shrinks back to icons. */
-@media (max-width: 1320px) { .app .nav-item { min-width: 40px; } .app .nav-item .icon { width: 18px; height: 18px; } }
+/* Narrow windows keep the labels (volunteers need them), just smaller; only very narrow windows go icons-only. */
+@media (max-width: 1320px) { .app .nav-item { min-width: 44px; padding: 0 5px; gap: 3px; font-size: 10px; } .app .nav-item .icon { width: 16px; height: 16px; } }
+@media (max-width: 1100px) { .app .nav-item { min-width: 36px; } .app .nav-item .icon { width: 18px; height: 18px; } }
 
 /* ── buttons: subtle macOS-style bevel ── */
 .app .btn { border-color: var(--divider); background: linear-gradient(#545454, #484848); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 1px 1px rgba(0, 0, 0, .25); font-weight: 500; }
@@ -66,7 +67,7 @@
 .app .list-item, .app .svc-item, .app .lib-item { border-radius: 4px; }
 
 .app .menu, .app .toast { background: #3a3a3a; border-color: #4a4a4a; border-radius: 6px; }
-.app .menu-item { min-height: 24px; padding: 3px 9px; font-size: 12.5px; border-radius: 4px; }
+.app .menu-item { min-height: 24px; padding: 3px 14px 3px 9px; font-size: 12.5px; border-radius: 4px; }
 .app .menu-heading { font: 600 10px/1 var(--font-ui); letter-spacing: .04em; }
 .app .tooltip { background: #f2f2f2; color: #1e1e1e; border-radius: 4px; font-size: 11.5px; }
 .app .modal { border-radius: 8px; border-color: #4a4a4a; background: #3a3a3a; }

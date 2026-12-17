@@ -310,11 +310,11 @@ export function LiveCanvas({ canvas, live: incoming, workspace, stageLayout, aud
       <style>{KEYFRAMES}</style>
       {content}
       {/* Logo and blackout fade quickly rather than snapping. */}
-      <div style={{ ...full, background: '#000', opacity: live.logo && workspace?.logo ? 1 : 0, transition: 'opacity .35s ease', pointerEvents: 'none' }} data-logo={live.logo || undefined}>
+      <div style={{ ...full, zIndex: 100, background: '#000', opacity: live.logo ? 1 : 0, transition: 'opacity .35s ease', pointerEvents: 'none' }} data-logo={live.logo || undefined}>
         {live.logo && workspace?.logo && <img src={mediaUrl(workspace.logo)} style={{ ...full, width: '100%', height: '100%', objectFit: 'contain' }} alt="" />}
       </div>
-      <div style={{ ...full, background: '#000', opacity: live.blackout ? 1 : 0, transition: 'opacity .35s ease', pointerEvents: 'none' }} data-blackout={live.blackout || undefined} />
-      {showRegions && canvas.regions.map((r) => <RegionGuide key={r.id} region={r} />)}
+      <div style={{ ...full, zIndex: 101, background: '#000', opacity: live.blackout ? 1 : 0, transition: 'opacity .35s ease', pointerEvents: 'none' }} data-blackout={live.blackout || undefined} />
+      {showRegions && !live.logo && !live.blackout && canvas.regions.map((r) => <RegionGuide key={r.id} region={r} />)}
     </div>
   )
 }

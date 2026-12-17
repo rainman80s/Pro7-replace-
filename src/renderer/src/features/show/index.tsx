@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { Icon, overlayOpen } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { useApp } from '../../app/store'
-import { advance, clearAll, clearSlide, currentPlaylist, retreat, toggleBlackout, toggleLogo, useShowUi } from './actions'
+import { advanceOrReveal } from './advanceGuard'
+import { clearAll, clearSlide, currentPlaylist, retreat, toggleBlackout, toggleLogo, useShowUi } from './actions'
 import { MediaBin, useBinState } from './MediaBin'
 import { LibraryPanel } from './LibraryPanel'
 import { LivePanel } from './LivePanel'
@@ -53,10 +54,10 @@ function ShowHotkeys(): null {
       const onButton = !!(e.target as HTMLElement | null)?.closest?.('button, [role="button"], [role="option"], a')
       switch (e.key) {
         case ' ':
-          e.preventDefault(); void advance(); break
+          e.preventDefault(); void advanceOrReveal(); break
         case 'ArrowRight': case 'PageDown': case 'ArrowDown':
           if (e.key === 'ArrowDown' && onButton) return
-          e.preventDefault(); void advance(); break
+          e.preventDefault(); void advanceOrReveal(); break
         case 'ArrowLeft': case 'PageUp': case 'ArrowUp':
           if (e.key === 'ArrowUp' && onButton) return
           e.preventDefault(); void retreat(); break

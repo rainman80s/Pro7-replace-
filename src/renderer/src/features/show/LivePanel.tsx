@@ -6,7 +6,8 @@ import { LiveCanvas } from '@shared/render/LiveCanvas'
 import { Badge, Button, ErrorBoundary, Icon, Kbd, Panel, Tooltip } from '@ui/index'
 import { allShowPanels } from '../../app/registry'
 import { useApp } from '../../app/store'
-import { advance, clearAll, clearMedia, clearSlide, peekNext, retreat, toggleBlackout, toggleLogo } from './actions'
+import { advanceOrReveal } from './advanceGuard'
+import { clearAll, clearMedia, clearSlide, peekNext, retreat, toggleBlackout, toggleLogo } from './actions'
 
 /** Short words for what each layer is showing, for the Clear buttons' indicators. */
 function layerSummary(live: LiveState): { slide: string | null; media: string | null; extras: string[] } {
@@ -63,7 +64,7 @@ export function LivePanel(): ReactNode {
         <Tooltip label="Back one slide" shortcut="←">
           <Button size="lg" icon="prev" className="advance-back" data-testid="go-prev" aria-label="Back" onClick={() => void retreat()} disabled={!live.slide} />
         </Tooltip>
-        <Button size="lg" variant="primary" className="advance-next grow" data-testid="go-next" onClick={() => void advance()} disabled={next.kind === 'none'}>
+        <Button size="lg" variant="primary" className="advance-next grow" data-testid="go-next" onClick={() => void advanceOrReveal()} disabled={next.kind === 'none' || (next.kind === 'end' && !live.logo && !live.blackout)}>
           <span>{next.kind === 'item' ? 'Next item' : next.kind === 'start' ? 'Start' : 'Next'}</span><Icon name="next" size={18} /><Kbd>Space</Kbd>
         </Button>
       </div>
@@ -78,7 +79,7 @@ export function LivePanel(): ReactNode {
 
       <section className="clears" aria-label="Clear the screens">
         <ClearButton label="Clear slide" what={sum.slide} shortcut="Esc" testId="clear-slide" icon="clearSlide" onClick={() => void clearSlide()} />
-        <ClearButton label="Clear media" what={sum.media} testId="clear-media" icon="video" onClick={() => void clearMedia()} />
+        <ClearButton label="Clear media" what={sum.media} testId="clear-media" icon="video" onClick={() => void clearMedia()} detail="Removes the background, video and audio. A background built into the slide itself goes with Clear slide" />
         <ClearButton label="Clear all" what={anything ? 'everything' : null} testId="clear-all" icon="close" danger onClick={() => void clearAll()} detail={sum.extras.length ? `Also clears ${sum.extras.join(', ')}` : undefined} />
       </section>
       <div className="row flags">
@@ -107,6 +108,7 @@ function Preview({ canvas, live, label, small }: { canvas: Canvas; live: LiveSta
     <figure className={`preview ${small ? 'small' : ''}`} data-testid="live-preview" style={{ aspectRatio: `${canvas.width} / ${canvas.height}` }}>
       <Fit size={{ width: canvas.width, height: canvas.height }}><LiveCanvas canvas={canvas} live={live} workspace={workspace ?? undefined} showRegions /></Fit>
       {label && <figcaption>{label}</figcaption>}
+      {(live.blackout || live.logo) && <span className="preview-badge" data-testid="preview-badge">{live.blackout ? 'BLACK' : 'LOGO'}</span>}
     </figure>
   )
 }

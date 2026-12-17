@@ -2,7 +2,7 @@
  * Thumbnails for the media bin, generated in the renderer (video frame / image → canvas → small JPEG data URL)
  * and cached on the MediaItem (`thumbnail`, plus width/height/duration) so every computer gets them through sync.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { MediaItem } from '@shared/model'
 import { mediaUrl } from '@shared/media'
 import { AsciiBackground } from '@shared/render/AsciiBackground'
@@ -15,6 +15,11 @@ const RETRY_DELAY_MS = 4000
 const inflight = new Set<string>()
 /** Items that failed this session after a retry: not probed again until reload (not persisted — the failure may be transient). */
 const gaveUp = new Set<string>()
+let gaveUpVersion = 0
+const gaveUpListeners = new Set<() => void>()
+function giveUp(id: string): void { gaveUp.add(id); gaveUpVersion++; gaveUpListeners.forEach((l) => l()) }
+const subscribeGaveUp = (l: () => void): (() => void) => { gaveUpListeners.add(l); return () => { gaveUpListeners.delete(l) } }
+const gaveUpSnapshot = (): number => gaveUpVersion
 const pending: { item: MediaItem; attempt: number }[] = []
 let running = 0
 
@@ -92,7 +97,7 @@ function pump(): void {
       else if (permanent || job.attempt >= 1) {
         // '' / 0 marks "tried and can't": persisted only when the file is genuinely undecodable, so a flaky disk doesn't poison the cache.
         if (permanent) store(item.id, item.kind === 'audio' ? { ...meta, duration: 0 } : { ...meta, thumbnail: '' })
-        else gaveUp.add(item.id)
+        else giveUp(item.id)
         inflight.delete(item.id)
       } else setTimeout(() => { pending.push({ item, attempt: job.attempt + 1 }); pump() }, RETRY_DELAY_MS) // one quiet retry
       if (ok) inflight.delete(item.id)
@@ -111,13 +116,26 @@ export function ensureThumb(item: MediaItem): void {
 }
 
 export function MediaThumb({ item, className }: { item: MediaItem; className?: string }): ReactNode {
-  const [failed, setFailed] = useState(false)
+  const [tries, setTries] = useState(0)
+  const [err, setErr] = useState(false)
+  const [broken, setBroken] = useState(false)
+  useSyncExternalStore(subscribeGaveUp, gaveUpSnapshot)
   useEffect(() => ensureThumb(item), [item])
-  if (item.generator) return <div className={`media-thumb ${className ?? ''}`} style={{ position: 'relative', overflow: 'hidden' }}><AsciiBackground params={item.generator.params} /></div>
-  if (item.kind === 'audio') return <div className={`media-thumb audio ${className ?? ''}`}><AudioGlyph /></div>
-  if (item.thumbnail) return <div className={`media-thumb ${className ?? ''}`}><img src={item.thumbnail} alt="" draggable={false} /></div>
-  if (item.kind === 'image' && !failed) return <div className={`media-thumb ${className ?? ''}`}><img src={mediaUrl(item)} alt="" draggable={false} onError={() => setFailed(true)} loading="lazy" /></div>
-  return <div className={`media-thumb ${className ?? ''}`}><span className="dim">{item.kind === 'video' ? 'Video' : 'Missing'}</span></div>
+  // A just-imported file can 404 for a moment: retry the <img> a few times before calling it missing.
+  useEffect(() => {
+    if (!err) return
+    if (tries >= 3) { setBroken(true); return }
+    const t = setTimeout(() => { setTries((n) => n + 1); setErr(false) }, 1200)
+    return () => clearTimeout(t)
+  }, [err, tries])
+  const cls = `media-thumb ${className ?? ''}`
+  if (item.generator) return <div className={cls} style={{ position: 'relative', overflow: 'hidden' }}><AsciiBackground params={item.generator.params} /></div>
+  if (item.kind === 'audio') return <div className={`${cls} audio`}><AudioGlyph /></div>
+  if (item.thumbnail) return <div className={cls}><img src={item.thumbnail} alt="" draggable={false} /></div>
+  if (item.kind === 'image' && !err && !broken) return <div className={cls}><img key={tries} src={mediaUrl(item)} alt="" draggable={false} onError={() => setErr(true)} loading="lazy" /></div>
+  const probing = item.thumbnail === undefined && !gaveUp.has(item.id)
+  if (!broken && (probing || err)) return <div className={`${cls} loading`} data-testid="thumb-loading" aria-label="Loading preview"><span className="thumb-shimmer" /></div>
+  return <div className={cls}><span className="dim">{item.kind === 'video' ? 'Video unavailable' : 'Missing'}</span></div>
 }
 
 function AudioGlyph(): ReactNode {
