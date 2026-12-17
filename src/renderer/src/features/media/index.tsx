@@ -11,6 +11,8 @@ import { defineFeature } from '../../app/feature'
 import { api, useApp } from '../../app/store'
 import { importFromDisk } from '../editor/media-pick'
 import { MediaThumb } from './thumbs'
+import type { QuickSearchProvider } from '../../app/feature'
+import { matchMedia } from './search'
 import './media.css'
 
 export const MEDIA_MIME = 'application/x-reach-media'
@@ -188,7 +190,23 @@ function TransportRow({ layer, m, now }: { layer: Layer; m: LiveMedia; now: numb
   )
 }
 
+/** ⌘K: local media bin by name / tag. */
+const mediaSearchProvider: QuickSearchProvider = {
+  id: 'media',
+  title: 'Media',
+  search: (q) => matchMedia(useApp.getState().media, q).map((m) => ({
+    id: `media:${m.id}`, title: m.name,
+    subtitle: [m.kind === 'video' ? 'Motion background' : m.kind === 'audio' ? 'Audio' : 'Image', m.folder].filter(Boolean).join(' · '),
+    icon: m.kind === 'audio' ? 'music' : 'media',
+    actions: [
+      { label: m.kind === 'audio' ? 'Play' : 'Show as background', run: () => playMedia(m) },
+      { label: 'Open in Media', run: () => useApp.getState().setView('media') }
+    ]
+  }))
+}
+
 export default defineFeature({
   id: 'media',
-  views: [{ id: 'media', title: 'Media', order: 30, component: MediaView, shortcut: '⌘3' }]
+  views: [{ id: 'media', title: 'Media', order: 30, component: MediaView, shortcut: '⌘3' }],
+  searchProviders: [mediaSearchProvider]
 })

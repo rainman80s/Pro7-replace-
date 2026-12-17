@@ -6,7 +6,7 @@ import type { ID, Playlist } from './model'
 
 /* ───────────── Integration hub ───────────── */
 
-export type IntegrationId = 'pco' | 'notion' | 'bible' | 'cloud' | 'figma' | 'obs' | 'slack'
+export type IntegrationId = 'pco' | 'notion' | 'bible' | 'cloud' | 'figma' | 'obs' | 'slack' | 'pexels'
 
 export interface IntegrationStatus {
   id: IntegrationId
@@ -284,3 +284,20 @@ export interface CloudStatus {
 }
 
 export interface HistoryEntry { id: string; at: string; size: number; title?: string; slideCount?: number; reason?: string }
+
+/* ───────────── Pexels (free stock motion backgrounds) ───────────── */
+
+export interface PexelsVideo {
+  id: string
+  name: string
+  /** Preview image URL. */
+  thumbnail: string
+  /** Seconds. */
+  duration: number
+  width: number
+  height: number
+  author: string
+  pageUrl: string
+  /** Best HD (≤1920 wide) mp4 link. */
+  fileUrl: string
+}
