@@ -107,10 +107,24 @@ export async function advance(): Promise<void> {
 }
 
 /** Back one slide; from the first slide of a service item, back to the last slide of the item before it. */
+/** True when no earlier slide in the current song plays in the selected service. */
+function atFirstInService(cur: NonNullable<ReturnType<typeof useApp.getState>['live']['slide']>): boolean {
+  if (cur.index === 0) return true
+  const s = useApp.getState()
+  const p = s.presentations[cur.presentationId]
+  const ws = s.workspace
+  if (!p || !ws?.serviceFilter) return false
+  const item = s.playlists.find((pl) => pl.id === cur.playlistId)?.items.find((i) => i.id === cur.playlistItemId)
+  const arr = item && item.type === 'presentation' ? item.arrangementId : undefined
+  const list = orderedSlides(p, arr, ws.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME)
+  for (let i = 0; i < cur.index && i < list.length; i++) if (slideInService(list[i], ws.serviceFilter)) return false
+  return true
+}
+
 export async function retreat(): Promise<void> {
   const s = useApp.getState()
   const cur = s.live.slide
-  if (cur && cur.index === 0 && cur.playlistItemId && s.prefs.autoContinue) {
+  if (cur && cur.playlistItemId && s.prefs.autoContinue && atFirstInService(cur)) {
     const playlist = s.playlists.find((p) => p.id === cur.playlistId)
     const prev = adjacentPlayable(playlist, cur.playlistItemId, -1)
     if (prev?.type === 'presentation') {
