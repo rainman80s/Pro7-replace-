@@ -254,7 +254,7 @@ export interface SlideViewProps {
 /** Draws a slide at its design size (unscaled). Wrap in <Fit> to scale it into a container. */
 export function checkerStyle(size: Size): CSSProperties {
   const c = Math.max(8, Math.round(size.width / 48))
-  return { backgroundColor: '#8a8a8a', backgroundImage: 'conic-gradient(#b4b4b4 25%, transparent 0 50%, #b4b4b4 0 75%, transparent 0)', backgroundSize: `${c * 2}px ${c * 2}px` }
+  return { backgroundColor: '#484848', backgroundImage: 'conic-gradient(#575757 25%, transparent 0 50%, #575757 0 75%, transparent 0)', backgroundSize: `${c * 2}px ${c * 2}px` }
 }
 
 export function SlideView({ elements, background, size, tokens, build, opaque, checker, style, children }: SlideViewProps): ReactNode {
