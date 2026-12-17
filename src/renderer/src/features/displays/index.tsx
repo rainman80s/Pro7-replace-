@@ -11,6 +11,7 @@ import { selEq, type Sel } from './screens-logic'
 import { NetworkView } from './Network'
 import { RoutingView } from './Routing'
 import { startDisplaysSync, useDisplays } from './state'
+import { PlainMessage } from './Message'
 import './displays.css'
 
 type Tab = 'routing' | 'canvases' | 'network' | 'sound'
@@ -130,7 +131,7 @@ function SoundAndSafety(): ReactNode {
       </Panel>
       <Panel title="SDI (Blackmagic DeckLink)">
         <div className="col" style={{ padding: 12, gap: 6 }} data-decklink-status>
-          {decklink?.available ? <span>{decklink.message}</span> : <span className="dsp-warn info">{decklink?.message ?? 'Checking…'}</span>}
+          {decklink?.available ? <span><PlainMessage text={decklink.message} /></span> : <span className="dsp-warn info">{decklink ? <PlainMessage text={decklink.message} /> : 'Checking…'}</span>}
           {decklink?.outputs.map((s) => <span key={s.outputId} className="dim">{s.name} → {s.device}: {s.problem ?? `${s.fps} fps from Reach, ${s.fresh} new frames${s.late || s.dropped ? `, ${s.late + s.dropped} late` : ''}`}</span>)}
         </div>
       </Panel>
@@ -141,6 +142,8 @@ function SoundAndSafety(): ReactNode {
 /** Compact status for the top bar: how many outputs are live / need attention. Click → Displays. */
 function OutputsStatus(): ReactNode {
   const { health, safeMode } = useDisplays()
+  const liveNow = useApp((s) => s.live)
+  const onScreen = !!(liveNow.slide || liveNow.video || liveNow.background || liveNow.blackout || liveNow.logo)
   useEffect(() => { startDisplaysSync() }, [])
   const leaves = health.filter((h) => !health.some((g) => g.outputId !== h.outputId && h.groupId === g.outputId) || !h.groupId)
   const bad = leaves.filter((h) => !h.ok && h.status !== 'safe-mode').length
@@ -148,7 +151,7 @@ function OutputsStatus(): ReactNode {
   if (!health.length && !safeMode.on) return null
   return (
     <button className={`dsp-status ${safeMode.on ? 'safe' : bad ? 'bad' : 'ok'}`} onClick={() => useApp.getState().setView('displays')} title={health.map((h) => `${h.name}: ${h.message}`).join('\n')} data-outputs-status>
-      <span className="dsp-dot" />{safeMode.on ? 'Outputs hidden' : bad ? `${bad} output${bad > 1 ? 's need' : ' needs'} attention` : `${live} output${live === 1 ? '' : 's'} live`}
+      <span className="dsp-dot" />{safeMode.on ? 'Outputs hidden' : bad ? `${bad} output${bad > 1 ? 's need' : ' needs'} attention` : `${live} output${live === 1 ? '' : 's'} ${onScreen ? 'live' : 'ready'}`}
     </button>
   )
 }

@@ -59,7 +59,7 @@ export function ArrangeMode(): ReactNode {
           {doc.groups.map((g) => (
             <div key={g.id} className="ed-arr-group" style={{ ['--group' as string]: g.color ?? '#555' }}>
               <input type="color" value={g.color ?? '#7a7a7a'} onChange={(e) => upGroup(g.id, { color: e.target.value }, 'Section colour')} />
-              <Input defaultValue={g.name} key={g.name} onBlur={(e) => e.target.value && e.target.value !== g.name && upGroup(g.id, { name: e.target.value, color: g.color ?? groupColor(e.target.value) }, 'Rename section')} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+              <Input defaultValue={g.name} key={g.name} aria-label="Section name" onBlur={(e) => e.target.value && e.target.value !== g.name && upGroup(g.id, { name: e.target.value, color: g.color ?? groupColor(e.target.value) }, 'Rename section')} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
               <span className="dim">{g.slideIds.length} slide{g.slideIds.length === 1 ? '' : 's'}</span>
               <div className="grow" />
               {arr && <Button size="sm" onClick={() => upArr({ ...arr, groupIds: [...arr.groupIds, g.id] }, 'Add to arrangement')}>Add to order →</Button>}
@@ -74,7 +74,7 @@ export function ArrangeMode(): ReactNode {
       </section>
       <section>
         <h3>Arrangement <span className="dim" style={{ fontSize: 13 }}>— the order sections are played</span></h3>
-        <div className="row" style={{ marginBottom: 8 }}>
+        <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
           {doc.arrangements.length > 0 && (
             <Select value={arr?.id ?? ''} onChange={(e) => setArrId(e.target.value)}>
               {doc.arrangements.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === inUseId ? ' (in use)' : ''}</option>)}
@@ -96,7 +96,10 @@ export function ArrangeMode(): ReactNode {
         {!arr && <p className="dim">No arrangement: slides play top to bottom. Create one to repeat choruses or reorder sections.</p>}
         {arr && (
           <>
-            <Input defaultValue={arr.name} key={arr.id + arr.name} onBlur={(e) => e.target.value && e.target.value !== arr.name && upArr({ ...arr, name: e.target.value }, 'Rename arrangement')} style={{ marginBottom: 8 }} />
+            <label className="ed-arr-name">
+              <span className="dim">Arrangement name</span>
+              <Input defaultValue={arr.name} key={arr.id + arr.name} aria-label="Arrangement name" data-testid="arr-name" onBlur={(e) => e.target.value && e.target.value !== arr.name && upArr({ ...arr, name: e.target.value }, 'Rename arrangement')} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+            </label>
             <ArrangementChips arr={arr} groups={doc.groups} onChange={(a) => upArr(a, 'Edit arrangement')} />
             <div className="row" style={{ marginTop: 10 }}>
               <Button size="sm" variant="ghost" onClick={() => upArr({ ...arr, groupIds: [] }, 'Clear arrangement')}>Clear</Button>

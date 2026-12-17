@@ -80,7 +80,7 @@ declare module './api' {
 }
 
 export const DECKLINK_MESSAGES = {
-  notBuilt: 'DeckLink output not built — run npm run build:decklink on this computer (see docs/decklink.md).',
+  notBuilt: 'DeckLink output isn’t installed on this computer yet.\nDetails: the DeckLink add-on has not been built here. Run “npm run build:decklink” on this computer (see docs/decklink.md).',
   noDriver: 'DeckLink driver not installed — install Blackmagic Desktop Video, then restart Reach.',
   busy: (port: string): string => `“${port}” is busy (is ProPresenter running?). Quit the other app — Reach keeps trying and starts by itself.`,
   noDevices: 'Desktop Video is installed but no DeckLink card was found. Check the card (or Thunderbolt cable) and Blackmagic Desktop Video Setup.'

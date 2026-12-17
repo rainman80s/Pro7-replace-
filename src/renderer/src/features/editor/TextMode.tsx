@@ -62,10 +62,10 @@ export function TextMode(): ReactNode {
     <div className="ed-textmode" data-testid="textmode">
       <div className="ed-textmode-doc">
         <div className="ed-textmode-bar">
-          <span className="dim">Blank line = new slide · a line like <b>Chorus</b> or <b>[Tag]</b> starts a section</span>
+          <span className="dim ed-textmode-hint" title="Blank line = new slide · a line like Chorus or [Tag] starts a section">Blank line = new slide · a line like <b>Chorus</b> or <b>[Tag]</b> starts a section</span>
           <div className="grow" />
-          <FormatSong />
-          <label className="row" style={{ gap: 6 }} title="Split long slides automatically">
+          <div className="ed-fmt"><FormatSong /></div>
+          <label className="row ed-maxlines" style={{ gap: 6 }} title="Split long slides automatically">
             <span className="dim">Lines per slide</span>
             <Num value={maxLines} min={1} max={8} width={54} testid="max-lines" onChange={(v) => setFormat({ linesPerSlide: Math.round(v) }, true)} />
           </label>
@@ -98,7 +98,7 @@ function Preview(): ReactNode {
             {head && <div className="ed-film-group" style={{ ['--group' as string]: head.color ?? '#555' }}>{head.name}</div>}
             <button className={`ed-textmode-thumb ${s.id === slideId ? 'on' : ''}`} onClick={() => selectSlide(s.id)}>
               <span className="ed-film-n">{i + 1}</span>
-              <SlideThumb checker elements={s.elements} background={s.background} size={doc.size} />
+              <SlideThumb elements={s.elements} background={s.background} size={doc.size} />
             </button>
           </div>
         )

@@ -6,13 +6,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { LiveMedia, MediaItem } from '@shared/model'
 import { mediaUrl } from '@shared/media'
 import { formatDuration, useNow } from '@shared/render/LiveCanvas'
-import { Button, Empty, Input, Select, toast } from '@ui/index'
+import { Button, Empty, Input, Select, confirm, openContextMenu, promptText, toast } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { api, useApp } from '../../app/store'
 import { importFromDisk } from '../editor/media-pick'
 import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { MediaThumb } from './thumbs'
 import { VirtualGrid } from '../../ui/virtual'
+import type { MenuItems } from '@ui/index'
 import type { QuickSearchProvider } from '../../app/feature'
 import { matchMedia } from './search'
 import { AsciiStudio } from './AsciiStudio'
@@ -46,6 +47,26 @@ async function uploadFiles(files: File[], folder?: string): Promise<number> {
     }
   }
   return n
+}
+
+async function removeMedia(m: MediaItem): Promise<boolean> {
+  const ok = await confirm({ title: `Remove “${m.name}”?`, message: m.generator ? 'It will be taken out of the media bin.' : 'It is taken out of the media bin. The file stays in the workspace folder.', confirmLabel: 'Remove', danger: true })
+  if (ok) await api.invoke('media.remove', { id: m.id })
+  return ok
+}
+
+/** Right-click menu for a media tile. */
+function mediaMenu(m: MediaItem, folders: string[], onRemoved: () => void, onEdit: () => void): MenuItems {
+  const save = (p: Partial<MediaItem>): void => void api.invoke('media.update', { item: { ...m, ...p } })
+  const move = (folder: string | undefined): void => save({ folder })
+  return [
+    { label: 'Show now', icon: 'play', onSelect: () => playMedia(m), testId: 'media-ctx-show' },
+    m.generator ? { label: 'Edit…', icon: 'edit', onSelect: onEdit } : null,
+    { label: 'Rename…', icon: 'rename', testId: 'media-ctx-rename', onSelect: () => void promptText({ title: 'Rename', label: 'Name', initial: m.name, confirmLabel: 'Rename' }).then((n) => { if (n?.trim() && n.trim() !== m.name) save({ name: n.trim() }) }) },
+    { label: 'Move to folder…', icon: 'folder', testId: 'media-ctx-move', onSelect: () => void promptText({ title: 'Move to folder', message: folders.length ? `Existing folders: ${folders.join(', ')}. Leave empty for no folder.` : 'Type a folder name. Leave empty for no folder.', label: 'Folder', initial: m.folder ?? '', confirmLabel: 'Move' }).then((f) => { if (f !== null && f.trim() !== (m.folder ?? '')) move(f.trim() || undefined) }) },
+    { type: 'separator' },
+    { label: 'Remove', icon: 'trash', danger: true, testId: 'media-ctx-remove', onSelect: () => void removeMedia(m).then((ok) => ok && onRemoved()) }
+  ]
 }
 
 function MediaView(): ReactNode {
@@ -99,6 +120,7 @@ function MediaView(): ReactNode {
               render={(m) => (
                 <div className={`mb-item ${sel === m.id ? 'sel' : ''} ${onAir(m) ? 'live' : ''}`} data-testid="media-item" draggable
                   onDragStart={(e) => { e.dataTransfer.setData(MEDIA_MIME, JSON.stringify({ ...m, thumbnail: undefined })); e.dataTransfer.effectAllowed = 'copy' }}
+                  onContextMenu={(e) => { setSel(m.id); openContextMenu(e, mediaMenu(m, folders, () => setSel(null), () => setStudio(m))) }}
                   onClick={() => setSel(m.id)} onDoubleClick={() => playMedia(m)} title="Click to select · double-click to show on the screens">
                   <MediaThumb item={m} />
                   <div className="mb-name">
@@ -132,8 +154,8 @@ function Props({ item, folders, onRemoved, onEdit }: { item: MediaItem; folders:
       {item.kind !== 'audio' && (
         <label className="field"><span>Plays as</span>
           <Select value={item.behavior ?? 'background'} onChange={(e) => save({ behavior: e.target.value as MediaItem['behavior'] })}>
-            <option value="background">Background (behind slides{item.kind === 'video' ? ', keeps looping' : ''})</option>
-            <option value="foreground">Foreground {item.kind === 'video' ? 'video (plays once, with sound)' : 'image'}</option>
+            <option value="background">Background{item.kind === 'video' ? ' (loops)' : ''}</option>
+            <option value="foreground">{item.kind === 'video' ? 'Video (plays once)' : 'Foreground image'}</option>
           </Select>
         </label>
       )}
@@ -141,7 +163,7 @@ function Props({ item, folders, onRemoved, onEdit }: { item: MediaItem; folders:
       {item.kind !== 'audio' && (
         <label className="field"><span>Scaling</span>
           <Select value={item.fit ?? 'cover'} onChange={(e) => save({ fit: e.target.value as MediaItem['fit'] })}>
-            <option value="cover">Fill the screen (crop edges)</option><option value="contain">Fit inside (bars)</option><option value="stretch">Stretch</option>
+            <option value="cover">Fill (crop edges)</option><option value="contain">Fit (with bars)</option><option value="stretch">Stretch</option>
           </Select>
         </label>
       )}
@@ -155,7 +177,7 @@ function Props({ item, folders, onRemoved, onEdit }: { item: MediaItem; folders:
         <Button variant="live" onClick={() => playMedia(item)}>Show now</Button>
         {item.generator && <Button onClick={onEdit} data-testid="ascii-edit">Edit…</Button>}
         <div className="grow" />
-        <Button variant="ghost" onClick={() => { if (confirm(`Remove “${item.name}” from the media bin? ${item.generator ? '' : '(The file stays in the workspace folder.)'}`)) { void api.invoke('media.remove', { id: item.id }); onRemoved() } }}>Remove</Button>
+        <Button variant="ghost" onClick={() => void removeMedia(item).then((ok) => ok && onRemoved())}>Remove</Button>
       </div>
     </div>
   )

@@ -262,11 +262,12 @@ function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
 /* ───────────── Toasts ───────────── */
 
 export type ToastLevel = 'info' | 'success' | 'warning' | 'error'
-interface Toast { leaving?: boolean; id: number; level: ToastLevel; title: string; detail?: string; action?: { label: string; onClick: () => void } }
+interface Toast { leaving?: boolean; expires: number; id: number; level: ToastLevel; title: string; detail?: string; action?: { label: string; onClick: () => void } }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }))
 const removeToast = (id: number): void => useToasts.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) }))
 /** Slides the toast out, then removes it. */
 const dismissToast = (id: number): void => {
+  if (useToasts.getState().toasts.find((x) => x.id === id)?.leaving) return
   useToasts.setState((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)) }))
   setTimeout(() => removeToast(id), 260)
 }
@@ -304,15 +305,27 @@ function swipeToDismiss(id: number) {
  */
 export function toast(title: string, level: ToastLevel = 'info', detail?: string, action?: Toast['action'], duration?: number): void {
   const id = Date.now() + Math.random()
+  const ms = duration ?? (action ? 7000 : level === 'error' ? 8000 : 4000)
   // Identical messages don't pile up.
   useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => !(t.title === title && t.detail === detail))
-    .slice(-2), { id, level, title, detail, action }] }))
-  setTimeout(() => dismissToast(id), duration ?? (action ? 7000 : level === 'error' ? 8000 : 4000))
+    .slice(-2), { id, level, title, detail, action, expires: Date.now() + ms }] }))
+  setTimeout(() => dismissToast(id), ms)
 }
 
 const TOAST_ICON: Record<ToastLevel, IconName> = { info: 'info', success: 'success', warning: 'warning', error: 'error' }
 export function ToastHost(): ReactNode {
   const toasts = useToasts((s) => s.toasts)
+  // Safety net: even if a timer is throttled or lost, nothing outlives its expiry (and a stuck exit is cleared).
+  useEffect(() => {
+    if (!toasts.length) return
+    const t = setInterval(() => {
+      const now = Date.now()
+      for (const x of useToasts.getState().toasts) {
+        if (x.leaving) { if (now > x.expires + 1500) removeToast(x.id) } else if (now >= x.expires) dismissToast(x.id)
+      }
+    }, 500)
+    return () => clearInterval(t)
+  }, [toasts.length])
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (

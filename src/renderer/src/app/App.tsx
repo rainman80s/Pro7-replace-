@@ -124,14 +124,18 @@ function StatusStrip(): ReactNode {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t) }, [])
 
   // Built-in health check: is anything actually going to a screen?
-  const enabled = outputs.filter((o) => o.enabled)
+  // Groups just fan out to other outputs, so count the real destinations only.
+  const real = outputs.filter((o) => o.target.type !== 'group')
+  const enabled = real.filter((o) => o.enabled)
   const missing = enabled.filter((o) => o.target.type === 'display' && !displays.some((d) => o.target.type === 'display' && d.key === o.target.displayKey))
   const goDisplays = locked ? undefined : () => setView('displays')
-  const screens = !enabled.length
+  const screens = !real.length
     ? <StatusItem tone="warn" testId="status-screens" label="No screens set up" detail={locked ? 'Nothing is being sent to a screen. Ask your tech lead to set up Displays.' : 'Nothing is being sent to a screen yet. Click to set up Displays.'} onClick={goDisplays} />
-    : missing.length
-      ? <StatusItem tone="danger" testId="status-screens" label={`${missing.length} screen${missing.length > 1 ? 's' : ''} unplugged`} detail={`Can't find: ${missing.map((o) => o.name).join(', ')}. Check the cable — it reconnects by itself.`} onClick={goDisplays} />
-      : <StatusItem tone="ok" testId="status-screens" label={`${enabled.length} screen${enabled.length > 1 ? 's' : ''} connected`} detail={enabled.map((o) => o.name).join(', ')} onClick={goDisplays} />
+    : !enabled.length
+      ? <StatusItem tone="warn" testId="status-screens" label="Screens are switched off" detail={locked ? 'Every screen is turned off, so nothing will show. Ask your tech lead.' : 'Every screen is turned off, so nothing will show. Click to turn one on in Displays.'} onClick={goDisplays} />
+      : missing.length
+        ? <StatusItem tone="danger" testId="status-screens" label={`${missing.length} screen${missing.length > 1 ? 's' : ''} unplugged`} detail={`Can't find: ${missing.map((o) => o.name).join(', ')}. Check the cable — it reconnects by itself.`} onClick={goDisplays} />
+        : <StatusItem tone="ok" testId="status-screens" label={`${enabled.length} screen${enabled.length > 1 ? 's' : ''} connected`} detail={enabled.map((o) => o.name).join(', ')} onClick={goDisplays} />
 
   return (
     <footer className="statusbar" aria-label="Status">

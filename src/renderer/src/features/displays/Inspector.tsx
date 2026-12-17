@@ -4,6 +4,7 @@ import { DEFAULT_CORNERS, isGroup, isIdentityPin, type TestPatternId } from '@sh
 import { Button, Field, Input, Panel, Select } from '@ui/index'
 import { api, useApp } from '../../app/store'
 import { removeOutput, saveOutput, useCanvases, useDisplays } from './state'
+import { PlainMessage } from './Message'
 import { SourceOptions, parseSrc, srcKey } from './Routing'
 import { DeckLinkSettings } from './DeckLinkSettings'
 import { defaultDeckLinkMode } from '@shared/decklink'
@@ -56,7 +57,7 @@ export function Inspector({ output, onClose }: { output: Output; onClose: () => 
   return (
     <Panel className="dsp-inspector" title={<span>Settings · <b>{output.name}</b></span>} actions={<Button size="sm" variant="ghost" onClick={onClose} aria-label="Close settings">✕</Button>}>
       <div className="dsp-inspector-body">
-        {h && <div className={`dsp-warn ${h.ok ? 'info' : 'bad'}`}>{h.message}</div>}
+        {h && <div className={`dsp-warn ${h.ok ? 'info' : 'bad'}`}><PlainMessage text={h.message} /></div>}
         <div className="dsp-form">
           <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== output.name && (g ? saveGroup({ name: name.trim() }) : save({ ...output, name: name.trim() }))} aria-label="Output name" /></Field>
           <Field label="On / off">

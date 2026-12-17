@@ -54,8 +54,10 @@
 
 /* ───────────── Slide grid ───────────── */
 .grid-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg-sunken); border: 1px solid var(--border-soft); border-radius: var(--radius); overflow: hidden; }
+.svc-short { display: none; }
+.grid-head > :not(.grid-title-wrap) { flex: none; }
 .grid-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--border-soft); background: var(--bg); }
-.grid-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.grid-title-wrap { flex: 1 1 160px; min-width: 120px; display: flex; flex-direction: column; gap: 3px; }
 .grid-title { margin: 0; font: 600 18px/1.1 var(--font-display); letter-spacing: -.005em; }
 .grid-note { display: flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 12.5px; }
 .grid-note .icon { color: var(--text-faint); }
@@ -67,7 +69,7 @@
 .slide:active { transform: translateY(0) scale(.99); }
 .slide:focus-visible { outline: 2px dashed var(--text-faint); outline-offset: 3px; }
 .slide-frame { position: relative; display: block; border-radius: 9px 9px 0 0; overflow: hidden; background: #000; }
-.slide-flag { position: absolute; top: 8px; left: 8px; }
+.slide-flag { position: absolute; bottom: 5px; right: 5px; height: 14px; padding: 0 5px; font-size: 8.5px; border-radius: 3px; }
 .slide-flag.outline { background: rgba(20, 20, 20, .7); color: var(--paper); }
 .slide-label { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; font-size: 12px; border-top: 3px solid var(--group); border-radius: 0 0 9px 9px; }
 .slide-num { font: 11.5px var(--font-mono); color: var(--text-faint); font-variant-numeric: tabular-nums; min-width: 14px; }
@@ -155,6 +157,10 @@
 
 /* ───────────── narrower windows ───────────── */
 @media (max-width: 1240px) {
+  .svc-long { display: none; }
+  .svc-short { display: inline; }
+  .grid-head { gap: 8px; padding: 12px 12px 10px 14px; }
+  .thumb-size .slider { width: 64px !important; }
       .show { grid-template-columns: minmax(220px, 250px) minmax(0, 1fr) minmax(270px, 300px); gap: 8px; padding: 8px; }
   .grid-title { font-size: 24px; }
   .slides { padding: 12px 14px 20px; gap: 12px; }
@@ -235,3 +241,5 @@
 .slide-instruction-acts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .slide-instruction-act { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); }
 .preview-badge { position: absolute; right: 6px; top: 6px; padding: 2px 7px; border-radius: 4px; background: rgba(255, 255, 255, .16); color: #fff; font: 600 9.5px/1.4 var(--font-label); letter-spacing: .08em; pointer-events: none; }
+
+.grid-title { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }

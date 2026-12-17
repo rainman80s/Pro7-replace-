@@ -184,3 +184,5 @@
 .scr-arr rect { fill: var(--bg-active); stroke: var(--text-faint); stroke-width: 1.5%; }
 .scr-arr rect.hi { fill: var(--accent); stroke: var(--accent); }
 @media (max-width: 900px) { .scr-window { grid-template-columns: 220px minmax(0, 1fr); } }
+
+.dsp-details { margin-top: 4px; font-size: 12px; color: var(--text-dim); } .dsp-details summary { cursor: pointer; color: var(--text-faint); } .dsp-warn .dsp-details { white-space: normal; }

@@ -90,7 +90,7 @@ export function loadDeckLink(): DeckLinkLoad {
     }
   }
   return (cached = lastError
-    ? { lib: null, state: 'error', reason: `DeckLink output could not start: ${lastError}. Rebuild it with npm run build:decklink.` }
+    ? { lib: null, state: 'error', reason: `DeckLink output could not start on this computer.\nDetails: ${lastError}. Rebuild it with “npm run build:decklink”.` }
     : { lib: null, state: 'not-built', reason: DECKLINK_MESSAGES.notBuilt })
 }
 
