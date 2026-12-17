@@ -146,7 +146,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
         <div ref={serviceRef} className="seg service-toggle" role="group" aria-label="Service" data-testid="service-toggle" title="Slides tagged for the other service are dimmed and skipped by Next">
           {(['all', '1st', '2nd'] as ServiceFilter[]).map((f) => (
             <button key={f} type="button" className={`${serviceFilter === f ? 'on' : ''} ${hasServiceTags && f !== 'all' ? 'has-tags' : ''}`} aria-pressed={serviceFilter === f} data-testid={`service-${f}`}
-              onClick={() => void api.invoke('workspace.update', { serviceFilter: f })}>{f === 'all' ? 'All' : f === '1st' ? '1st service' : '2nd service'}</button>
+              onClick={() => void api.invoke('workspace.update', { serviceFilter: f })}>{f === 'all' ? 'All' : <><span className="svc-long">{f} service</span><span className="svc-short">{f}</span></>}</button>
           ))}
         </div>
         {!locked && <Button icon="edit" data-testid="edit-presentation" onClick={() => openPresentation(presentation.id, 'edit')}>Edit</Button>}
@@ -189,7 +189,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
                 locked || !s.background ? null : { label: 'Clear background', icon: 'close', onSelect: () => void setBackground(presentation.id, [s.id], undefined, 'this slide'), testId: 'slide-clear-bg' }
               ])}>
               <span className="slide-frame">
-                <SlideThumb checker elements={s.elements} background={s.background} size={presentation.size} />
+                <SlideThumb elements={s.elements} background={s.background} size={presentation.size} />
                 {instruction && (
                   <span className="slide-instruction" data-testid="slide-instruction">
                     <span className="slide-instruction-text">{s.label}</span>

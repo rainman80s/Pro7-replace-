@@ -67,7 +67,7 @@ export function PropsPanel(): ReactNode {
         {doc?.props.map((p) => (
           <div key={p.id} className={`ctl-proprow ${on.has(p.id) ? 'on' : ''}`} data-testid="prop-row" title="Right-click to delete"
             onContextMenu={(e) => { e.preventDefault(); if (confirm(`Delete the prop "${p.name}"?`)) void api.invoke('props.remove', { id: p.id }) }}>
-            <span className="ctl-propthumb"><SlideThumb checker elements={p.slide.elements} background={p.slide.background} size={p.size} /></span>
+            <span className="ctl-propthumb"><SlideThumb elements={p.slide.elements} background={p.slide.background} size={p.size} /></span>
             <span className="ctl-propname truncate">{p.name}</span>
             <Toggle checked={on.has(p.id)} aria-label={`Show ${p.name}`} data-testid="prop-toggle" onChange={() => void attempt(api.invoke('props.toggle', { id: p.id }), toast)} />
           </div>

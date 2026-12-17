@@ -186,7 +186,8 @@
 .tooltip { position: fixed; z-index: 400; pointer-events: none; padding: 5px 9px; border-radius: 6px; background: var(--paper); color: var(--charcoal); font-size: 12px; font-weight: 500; line-height: 1.3; width: max-content; max-width: 280px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); animation: reach-fade .1s var(--ease); display: flex; align-items: center; gap: 8px; }
 .tooltip .kbd { background: rgba(41, 41, 41, .1); border-color: rgba(41, 41, 41, .2); color: var(--charcoal); }
 
-.toasts { position: fixed; right: 16px; bottom: 44px; display: flex; flex-direction: column; gap: 8px; z-index: 500; align-items: flex-end; }
+.toasts { position: fixed; right: 16px; top: 56px; display: flex; flex-direction: column; gap: 8px; z-index: 500; align-items: flex-end; pointer-events: none; }
+.toasts > .toast { pointer-events: auto; }
 .toast { display: flex; gap: 10px; align-items: flex-start; background: #2c2c2c; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 11px 14px; max-width: 380px; box-shadow: var(--shadow-pop); animation: reach-pop .18s var(--ease); }
 .toast > .icon { margin-top: 1px; color: var(--accent-text); }
 .toast.error > .icon { color: #f0a093; } .toast.success > .icon { color: #8fd0b4; } .toast.warning > .icon { color: var(--warn-text); }

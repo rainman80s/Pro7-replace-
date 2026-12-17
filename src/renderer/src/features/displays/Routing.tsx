@@ -7,6 +7,7 @@ import { Button, Panel, Select, toast } from '@ui/index'
 import { api, useApp } from '../../app/store'
 import { Inspector } from './Inspector'
 import { newLocalId, removeOutput, rescanDeckLink, saveOutput, useCanvases, useDisplays } from './state'
+import { PlainMessage } from './Message'
 import { defaultDeckLinkMode, deckLinkModeLabel, type DeckLinkDevice } from '@shared/decklink'
 
 /* ───────── helpers ───────── */
@@ -159,7 +160,7 @@ export function RoutingView(): ReactNode {
 
         <Panel title="SDI outputs (Blackmagic DeckLink)" actions={<Button size="sm" variant="ghost" onClick={() => void rescanDeckLink()} data-decklink-rescan>Check again</Button>}>
           <div className="dsp-dest-grid" data-decklink-panel>
-            {!ports.length && <div className="dim dsp-help" style={{ padding: 12 }}>{decklink && !decklink.available ? decklink.message : 'No SDI card found on this computer. A DeckLink card’s ports show here, each one like a display: pick what it shows.'}</div>}
+            {!ports.length && <div className="dim dsp-help" style={{ padding: 12 }}>{decklink && !decklink.available ? <PlainMessage text={decklink.message} /> : 'No SDI card found on this computer. A DeckLink card’s ports show here, each one like a display: pick what it shows.'}</div>}
             {ports.map((d) => {
               const o = outputForPort(d)
               const mode = o?.target.type === 'decklink' ? d.modes.find((m) => m.id === (o.target as { mode: string }).mode) : undefined
@@ -255,7 +256,7 @@ function DestCard(p: {
         {output && <Button size="sm" variant="ghost" onClick={() => void api.invoke('outputs.identifyOne', { id: output.id })} title="Flash this output’s name on it">Identify</Button>}
       </div>
       {group && <div className="dsp-note">Part of group “{group.name}”</div>}
-      {health && !health.ok && <div className="dsp-warn bad">{health.message}</div>}
+      {health && !health.ok && <div className="dsp-warn bad"><PlainMessage text={health.message} /></div>}
       {warnings.map((w, i) => <div key={i} className={`dsp-warn ${w.level}`}>{w.text}</div>)}
     </div>
   )

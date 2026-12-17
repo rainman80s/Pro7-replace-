@@ -161,14 +161,14 @@ function Toolbar({ zoom, setZoom, onThemes }: { zoom: number | 'fit'; setZoom: (
               {timers.map((t) => <option key={t.id} value={`timer:${t.name}`}>Timer: {t.name}</option>)}
             </Select>
           ) : null}
-          <Button size="sm" disabled={!canAdd} onClick={() => addElement(textElement(size), 'Add text')} data-testid="add-text" title="Add a text box">T&nbsp;Text</Button>
-          <Select value={shape} disabled={!canAdd} onChange={(e) => { if (e.target.value) addElement(shapeElement(size, e.target.value as ShapeElement['shape']), 'Add shape'); setShape('') }} data-testid="add-shape" style={{ height: 24, padding: '0 6px' }}>
-            <option value="">▭ Shape</option>
+          <Button size="sm" disabled={!canAdd} onClick={() => addElement(textElement(size), 'Add text')} data-testid="add-text" title="Add a text box" icon="text"><span className="tb-lbl">Text</span></Button>
+          <Select value={shape} disabled={!canAdd} onChange={(e) => { if (e.target.value) addElement(shapeElement(size, e.target.value as ShapeElement['shape']), 'Add shape'); setShape('') }} data-testid="add-shape" title="Add a shape" aria-label="Add a shape" style={{ height: 24, padding: '0 4px', width: 48 }}>
+            <option value="" hidden>▭</option>
             <option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option><option value="polygon">Triangle</option>
           </Select>
-          <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['image'])}>Image</Button>
-          <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['video'])}>Video</Button>
-          <Button size="sm" disabled={!canAdd} onClick={() => addElement(liveElement(size), 'Add live input')} title="Camera, NDI or web page placeholder">Live</Button>
+          <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['image'])} title="Add an image" icon="image"><span className="tb-lbl">Image</span></Button>
+          <Button size="sm" disabled={!canAdd} onClick={() => addMedia(['video'])} title="Add a video" icon="video"><span className="tb-lbl">Video</span></Button>
+          <Button size="sm" disabled={!canAdd} onClick={() => addElement(liveElement(size), 'Add live input')} title="Add a live input (camera, NDI or web page placeholder)" icon="wifi"><span className="tb-lbl">Live</span></Button>
         </div>
       ) : <div />}
       <div className="grow" />
@@ -178,12 +178,12 @@ function Toolbar({ zoom, setZoom, onThemes }: { zoom: number | 'fit'; setZoom: (
       </div>
       {mode === 'design' || kind !== 'presentation' ? (
         <div className="row ed-zoom" style={{ gap: 2 }}>
-          <Button size="sm" variant="ghost" onClick={() => setZoom(Math.max(0.05, (z ?? 0.4) / 1.25))}>−</Button>
+          <Button size="sm" variant="ghost" onClick={() => setZoom(Math.max(0.05, (z ?? 0.4) / 1.25))} title="Zoom out" aria-label="Zoom out">−</Button>
           <Button size="sm" variant={zoom === 'fit' ? 'default' : 'ghost'} onClick={() => setZoom('fit')} title="Fit (⌘0)">{z ? `${Math.round(z * 100)}%` : 'Fit'}</Button>
-          <Button size="sm" variant="ghost" onClick={() => setZoom(Math.min(4, (z ?? 0.4) * 1.25))}>+</Button>
+          <Button size="sm" variant="ghost" onClick={() => setZoom(Math.min(4, (z ?? 0.4) * 1.25))} title="Zoom in" aria-label="Zoom in">+</Button>
         </div>
       ) : null}
-      {kind !== 'stage' && <Button size="sm" onClick={onThemes} data-testid="themes">Themes</Button>}
+      {kind !== 'stage' && <Button size="sm" onClick={onThemes} data-testid="themes" title="Themes" icon="sparkle"><span className="tb-lbl">Themes</span></Button>}
       <span className={`ed-status ${conflict ? 'warn' : ''}`} data-testid="save-status">{conflict ? 'Needs a decision' : saving ? 'Saving…' : dirty ? 'Unsaved' : 'Saved'}</span>
       {live.live && <Button size="sm" variant={live.stale ? 'live' : 'ghost'} disabled={!live.stale} onClick={() => void updateLive()} data-testid="update-live" title="Outputs keep showing the old version until you update them">{live.stale ? 'Update live' : 'Live ✓'}</Button>}
     </div>

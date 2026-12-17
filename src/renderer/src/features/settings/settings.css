@@ -8,8 +8,9 @@
 .set-about { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius); color: var(--paper); }
 .set-about:hover { background: var(--bg-hover); }
 .set-about > span { display: flex; flex-direction: column; gap: 4px; }
-.set-body { min-height: 0; }
-.set-inner { max-width: 760px; padding: 30px 36px 80px; display: flex; flex-direction: column; gap: 34px; }
+.set-body { min-height: 0; scroll-padding-top: 24px; }
+.set-section { scroll-margin-top: 24px; }
+.set-inner { max-width: 780px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 30px 36px 80px; display: flex; flex-direction: column; gap: 34px; }
 .set-title { margin: 0 0 6px; font: 600 16px/1.2 var(--font-display); }
 .set-intro { margin: 0 0 12px; color: var(--text-dim); font: 12.5px/1.55 var(--font-mono); max-width: 600px; }
 .set-card { background: var(--bg-raised); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 4px 18px; }

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { PlainMessage } from './Message'
 import type { Canvas, ID, Output, OutputTransform, Rect } from '@shared/model'
 import { deckLinkModeLabel, sortDeckLinkModes, KEYING_LABELS, type DeckLinkKeying } from '@shared/decklink'
 import { destinationLabel, fitRect, isGroup, routeWarnings, type TestPatternId } from '@shared/outputs'
@@ -133,7 +134,7 @@ export function ScreenEditor({ sel }: { sel: Sel }): ReactNode {
 
       <Preview src={src} dest={dest ?? src} output={output} canvas={canvas} sel={sel} name={label} unknownDest={!dest} />
 
-      {h && !h.ok && h.status !== 'waiting' && <div className="dsp-warn bad" data-output-warning>{health2(h.message, label)}</div>}
+      {h && !h.ok && h.status !== 'waiting' && <div className="dsp-warn bad" data-output-warning><PlainMessage text={health2(h.message, label)} /></div>}
       {output && dest && !output.placement && routeWarnings({ sourceName: screenName, source: src, destName: label, dest, fit: output.transform?.fit, rotate: output.transform?.rotate }).map((w, i) => <div key={i} className={`dsp-warn ${w.level}`}>{w.text}</div>)}
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="scr-tabs" />

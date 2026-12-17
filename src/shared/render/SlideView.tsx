@@ -245,7 +245,7 @@ export interface SlideViewProps {
   build?: number
   /** Draw the background (false for live outputs where the slide floats over a media layer). */
   opaque?: boolean
-  /** Operator previews only: draw a grey checkerboard where there is no background. */
+  /** @deprecated No longer draws anything: a slide with no background is black, like the output. */
   checker?: boolean
   style?: CSSProperties
   children?: ReactNode
@@ -257,9 +257,9 @@ export function checkerStyle(size: Size): CSSProperties {
   return { backgroundColor: '#8a8a8a', backgroundImage: 'conic-gradient(#b4b4b4 25%, transparent 0 50%, #b4b4b4 0 75%, transparent 0)', backgroundSize: `${c * 2}px ${c * 2}px` }
 }
 
-export function SlideView({ elements, background, size, tokens, build, opaque, checker, style, children }: SlideViewProps): ReactNode {
+export function SlideView({ elements, background, size, tokens, build, opaque, style, children }: SlideViewProps): ReactNode {
   return (
-    <div data-slide-view style={{ position: 'relative', width: size.width, height: size.height, overflow: 'hidden', background: opaque ? '#000' : undefined, ...(checker && !background ? checkerStyle(size) : null), ...style }}>
+    <div data-slide-view style={{ position: 'relative', width: size.width, height: size.height, overflow: 'hidden', background: opaque ? '#000' : undefined, ...style }}>
       {background && (
         <div style={{ position: 'absolute', inset: 0, ...fillStyle(background) }}>
           {background.type === 'media' && <MediaFill media={background.media} fit={background.fit} />}
