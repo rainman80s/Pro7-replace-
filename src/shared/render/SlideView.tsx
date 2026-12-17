@@ -1,6 +1,7 @@
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Fill, MediaRef, Size, SlideElement, TextElement, TextStyle, Shadow, Paragraph } from '../model'
 import { mediaUrl } from '../media'
+import { AsciiBackground } from './AsciiBackground'
 
 /** Values for dynamic text tokens, e.g. { clock: '10:42', 'current.text': '...', 'timer:abc': '4:59' }. */
 export type Tokens = Record<string, string>
@@ -62,6 +63,7 @@ export function applyTokens(text: string, tokens?: Tokens): string {
 function MediaFill({ media, fit, video }: { media: MediaRef; fit?: string; video?: Partial<{ loop: boolean; muted: boolean }> }): ReactNode {
   const { still } = useContext(RenderContext)
   const style: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: fit === 'stretch' ? 'fill' : ((fit ?? 'cover') as 'cover' | 'contain') }
+  if (media.generator) return <AsciiBackground params={media.generator.params} still={still} />
   if (media.kind === 'video') {
     if (still) return <video src={`${mediaUrl(media)}#t=0.1`} style={style} preload="metadata" muted playsInline />
     return <video src={mediaUrl(media)} style={style} autoPlay playsInline loop={video?.loop ?? true} muted={video?.muted ?? true} />

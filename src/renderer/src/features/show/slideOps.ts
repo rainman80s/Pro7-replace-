@@ -47,6 +47,6 @@ export const addMacroAction = (presentationId: ID, slideIds: ID[], macroId: stri
 
 /** MediaItem → the plain MediaRef stored on a slide (no thumbnail data). */
 export const toRef = (m: MediaRef): MediaRef => {
-  const r: MediaRef = { id: m.id, kind: m.kind, src: m.src, name: m.name, width: m.width, height: m.height, duration: m.duration }
+  const r: MediaRef = { id: m.id, kind: m.kind, src: m.src, name: m.name, width: m.width, height: m.height, duration: m.duration, generator: m.generator }
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as unknown as MediaRef
 }

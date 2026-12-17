@@ -63,7 +63,7 @@ export function ServicePanel(): ReactNode {
     { label: 'Placeholder (to fill in later)', icon: 'placeholder', onSelect: () => add(placeholderItem('To be added'), index), testId: 'add-placeholder' },
     media.length ? { type: 'separator' } : null,
     media.length ? { type: 'heading', label: 'Media' } : null,
-    ...media.slice(0, 8).map((m) => ({ label: m.name, icon: (m.kind === 'video' ? 'video' : m.kind === 'audio' ? 'audio' : 'image') as IconName, onSelect: () => add({ id: newId(), type: 'media', media: { id: m.id, kind: m.kind, src: m.src, name: m.name, duration: m.duration }, title: m.name, length: m.duration ? Math.round(m.duration) : undefined }, index) }))
+    ...media.slice(0, 8).map((m) => ({ label: m.name, icon: (m.kind === 'video' ? 'video' : m.kind === 'audio' ? 'audio' : 'image') as IconName, onSelect: () => add({ id: newId(), type: 'media', media: { id: m.id, kind: m.kind, src: m.src, name: m.name, duration: m.duration, generator: m.generator }, title: m.name, length: m.duration ? Math.round(m.duration) : undefined }, index) }))
   ]
 
   const itemMenu = (item: PlaylistItem, index: number): MenuItems => {

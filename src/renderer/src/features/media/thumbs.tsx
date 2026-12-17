@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { MediaItem } from '@shared/model'
 import { mediaUrl } from '@shared/media'
+import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { api } from '../../app/store'
 
 const THUMB_W = 256
@@ -101,6 +102,7 @@ function pump(): void {
 
 /** Generate + store a thumbnail once per item (3 at a time, results batched into few writes). */
 export function ensureThumb(item: MediaItem): void {
+  if (item.generator) return // generated: drawn live, nothing to probe
   const done = item.kind === 'audio' ? item.duration !== undefined : item.thumbnail !== undefined
   if (done || inflight.has(item.id) || gaveUp.has(item.id)) return
   inflight.add(item.id)
@@ -111,6 +113,7 @@ export function ensureThumb(item: MediaItem): void {
 export function MediaThumb({ item, className }: { item: MediaItem; className?: string }): ReactNode {
   const [failed, setFailed] = useState(false)
   useEffect(() => ensureThumb(item), [item])
+  if (item.generator) return <div className={`media-thumb ${className ?? ''}`} style={{ position: 'relative', overflow: 'hidden' }}><AsciiBackground params={item.generator.params} /></div>
   if (item.kind === 'audio') return <div className={`media-thumb audio ${className ?? ''}`}><AudioGlyph /></div>
   if (item.thumbnail) return <div className={`media-thumb ${className ?? ''}`}><img src={item.thumbnail} alt="" draggable={false} /></div>
   if (item.kind === 'image' && !failed) return <div className={`media-thumb ${className ?? ''}`}><img src={mediaUrl(item)} alt="" draggable={false} onError={() => setFailed(true)} loading="lazy" /></div>

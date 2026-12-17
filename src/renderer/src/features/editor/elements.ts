@@ -33,7 +33,7 @@ export function mediaElement(media: MediaRef, size: Size, at?: [number, number])
   const cx = at?.[0] ?? size.width / 2
   const cy = at?.[1] ?? size.height / 2
   const frame = { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w, h }
-  const ref: MediaRef = { id: media.id, kind: media.kind, src: media.src, name: media.name, width: media.width, height: media.height, duration: media.duration }
+  const ref: MediaRef = { id: media.id, kind: media.kind, src: media.src, name: media.name, width: media.width, height: media.height, duration: media.duration, generator: media.generator }
   if (media.kind === 'video') return { id: uid(), type: 'video', name: media.name ?? 'Video', media: ref, frame, fit: 'cover', loop: true, muted: true }
   return { id: uid(), type: 'image', name: media.name ?? 'Image', media: ref, frame, fit: 'contain' }
 }
