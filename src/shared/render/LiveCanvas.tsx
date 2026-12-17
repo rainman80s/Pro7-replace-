@@ -4,6 +4,7 @@ import { resolveSlideForCanvas, slideText } from '../model'
 import type { Theme } from '../model'
 import { resolveSlideWithCanvasTheme } from '../themes'
 import { mediaUrl } from '../media'
+import { AsciiBackground } from './AsciiBackground'
 import { driftCorrection, mediaPosition } from '../outputs'
 import { Fit, SlideView, type Tokens } from './SlideView'
 
@@ -108,9 +109,11 @@ export function useSyncedMedia(ref: { current: HTMLMediaElement | null }, m: Liv
 
 function MediaLayer({ m, muted, frozen }: { m: LiveMedia; muted: boolean; frozen: boolean }): ReactNode {
   const ref = useRef<HTMLVideoElement>(null)
-  useSyncedMedia(ref, m.media.kind === 'video' ? m : null, frozen)
+  const gen = m.media.generator
+  useSyncedMedia(ref, m.media.kind === 'video' && !gen ? m : null, frozen)
   useEffect(() => { if (ref.current) ref.current.volume = Math.max(0, Math.min(1, m.volume ?? 1)) }, [m.volume])
   const style: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit === 'stretch' ? 'fill' : (m.fit ?? 'cover') }
+  if (gen) return <AsciiBackground params={gen.params} clock={serverNow} still={frozen} />
   if (m.media.kind === 'image') return <img src={mediaUrl(m.media)} style={style} alt="" decoding="async" />
   if (m.media.kind === 'audio') return null
   // Non-looping videos hold their last frame when they end (no flash to black).
@@ -133,7 +136,7 @@ function SoundOnly({ m, frozen, withVideo }: { m: LiveMedia; frozen: boolean; wi
 export function ProgramAudio({ live }: { live: LiveState }): ReactNode {
   return (
     <div style={{ display: 'none' }} data-program-audio>
-      {live.video && live.video.media.kind === 'video' && !live.cleared.video && <SoundOnly key={'v' + live.video.media.src} m={live.video} frozen={live.frozen} withVideo />}
+      {live.video && live.video.media.kind === 'video' && !live.video.media.generator && !live.cleared.video && <SoundOnly key={'v' + live.video.media.src} m={live.video} frozen={live.frozen} withVideo />}
       {live.audio && <SoundOnly key={'a' + live.audio.media.src} m={live.audio} frozen={live.frozen} />}
     </div>
   )

@@ -1,3 +1,4 @@
+import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Playlist, PlaylistItem, Presentation } from '@shared/model'
 import { groupOfSlide, orderedSlides, slideText } from '@shared/model'
@@ -73,7 +74,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
         <header className="grid-head"><div className="grid-title-wrap"><h2 className="grid-title truncate">{itemTitle(item, library)}</h2><div className="t-meta">{item.media.kind}{item.length ? ` · ${formatLength(item.length)}` : ''}</div></div></header>
         <div className="media-stage">
           <div className={`media-frame ${playing ? 'is-live' : ''}`}>
-            {item.media.kind === 'image' ? <img src={mediaUrl(item.media)} alt="" /> : item.media.kind === 'video' ? <video src={mediaUrl(item.media)} muted preload="metadata" /> : <Icon name="audio" size={48} />}
+            {item.media.generator ? <AsciiBackground params={item.media.generator.params} still /> : item.media.kind === 'image' ? <img src={mediaUrl(item.media)} alt="" /> : item.media.kind === 'video' ? <video src={mediaUrl(item.media)} muted preload="metadata" /> : <Icon name="audio" size={48} />}
           </div>
           <Button variant="primary" size="lg" icon="play" data-testid="media-play" onClick={() => void showMedia(item.media)}>{playing ? 'Play again from the start' : 'Play on the screens'}</Button>
         </div>

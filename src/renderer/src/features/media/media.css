@@ -17,7 +17,7 @@
 .mb-name span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mb-name .dim { font-size: 11px; }
 .mb-props { background: var(--bg-raised); border-left: 1px solid var(--border); overflow: auto; }
-.mb-preview { background: #000; border-radius: 6px; overflow: hidden; aspect-ratio: 16/9; display: grid; place-items: center; }
+.mb-preview { position: relative; background: #000; border-radius: 6px; overflow: hidden; aspect-ratio: 16/9; display: grid; place-items: center; }
 .mb-preview img, .mb-preview video { width: 100%; height: 100%; object-fit: contain; }
 .mb-preview audio { width: 92%; }
 .mb-transport { border-top: 1px solid var(--border); background: var(--bg-raised); padding: 6px 12px; display: flex; flex-direction: column; gap: 4px; }

@@ -141,7 +141,7 @@ export function FillEditor({ fill, onChange, allowNone = true }: { fill: Fill | 
 export function MediaChip({ media, onReplace }: { media: MediaRef; onReplace: (m: MediaRef) => void }): ReactNode {
   return (
     <div className="ed-media-chip">
-      {media.kind === 'image' ? <img src={mediaUrl(media)} alt="" /> : media.kind === 'video' ? <video src={`${mediaUrl(media)}#t=0.1`} muted preload="metadata" /> : <span />}
+      {media.generator ? <span className="dim" aria-hidden>▒</span> : media.kind === 'image' ? <img src={mediaUrl(media)} alt="" /> : media.kind === 'video' ? <video src={`${mediaUrl(media)}#t=0.1`} muted preload="metadata" /> : <span />}
       <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{media.name ?? media.src.split('/').pop()}</span>
       <Button size="sm" onClick={() => void pickMedia([media.kind]).then((m) => m && onReplace(m))}>Replace…</Button>
     </div>

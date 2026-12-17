@@ -7,7 +7,7 @@ import type { MediaRef } from './model'
 export function mediaUrl(ref: Pick<MediaRef, 'src'> | string | undefined | null): string {
   if (!ref) return ''
   const src = typeof ref === 'string' ? ref : ref.src
-  if (!src) return ''
+  if (!src || src.startsWith('gen:')) return '' // generated media has no file (see shared/ascii.ts)
   if (/^(https?|data|blob):/i.test(src)) return src
   // Inside the desktop app media comes from the built-in server on localhost (range requests work for video);
   // in a browser it comes from the same origin that served the page.

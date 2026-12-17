@@ -317,6 +317,8 @@ export interface MediaRef {
   width?: number
   height?: number
   duration?: number
+  /** Generated (no file): `src` is `gen:…` and this says how to draw it live. See shared/ascii.ts. */
+  generator?: import('./ascii').GeneratorSpec
 }
 
 export interface MediaItem extends MediaRef {

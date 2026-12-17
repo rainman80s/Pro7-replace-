@@ -27,7 +27,7 @@ export function mediaRefsOf(value: unknown, out: MediaRef[] = []): MediaRef[] {
   if (!value || typeof value !== 'object') return out
   if (Array.isArray(value)) { for (const v of value) mediaRefsOf(v, out); return out }
   const o = value as Record<string, unknown>
-  if (typeof o.src === 'string' && typeof o.kind === 'string' && ['image', 'video', 'audio'].includes(o.kind as string)) out.push(o as unknown as MediaRef)
+  if (typeof o.src === 'string' && !o.src.startsWith('gen:') && typeof o.kind === 'string' && ['image', 'video', 'audio'].includes(o.kind as string)) out.push(o as unknown as MediaRef)
   for (const v of Object.values(o)) if (v && typeof v === 'object') mediaRefsOf(v, out)
   return out
 }

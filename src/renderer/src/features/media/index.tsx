@@ -10,9 +10,11 @@ import { Button, Empty, Input, Select, toast } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { api, useApp } from '../../app/store'
 import { importFromDisk } from '../editor/media-pick'
+import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { MediaThumb } from './thumbs'
 import type { QuickSearchProvider } from '../../app/feature'
 import { matchMedia } from './search'
+import { AsciiStudio } from './AsciiStudio'
 import './media.css'
 
 export const MEDIA_MIME = 'application/x-reach-media'
@@ -52,6 +54,7 @@ function MediaView(): ReactNode {
   const [sel, setSel] = useState<string | null>(null)
   const [size, setSize] = useState(Number(localStorage.getItem('reach.media.size') ?? 180))
   const [over, setOver] = useState(false)
+  const [studio, setStudio] = useState<MediaItem | 'new' | null>(null)
   const folders = useMemo(() => [...new Set(media.map((m) => m.folder).filter((f): f is string => !!f))].sort(), [media])
   const needle = q.trim().toLowerCase()
   const items = media.filter((m) =>
@@ -83,6 +86,7 @@ function MediaView(): ReactNode {
           <Input placeholder="Search media and tags" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 260 }} data-testid="media-search" />
           <div className="grow" />
           <input type="range" min={110} max={320} value={size} onChange={(e) => { setSize(Number(e.target.value)); localStorage.setItem('reach.media.size', e.target.value) }} title="Thumbnail size" />
+          <Button data-testid="media-ascii-new" onClick={() => setStudio('new')}>New ASCII background…</Button>
           <Button variant="primary" data-testid="media-import" onClick={() => void importFromDisk(['image', 'video', 'audio']).then((l) => l.length && toast(`Imported ${l.length}`, 'success'))}>Import…</Button>
         </div>
         {!items.length
@@ -96,22 +100,23 @@ function MediaView(): ReactNode {
                   <MediaThumb item={m} />
                   <div className="mb-name">
                     <span>{m.name}</span>
-                    <span className="dim">{m.kind === 'image' ? (m.behavior === 'foreground' ? 'Image' : 'Background') : m.kind === 'video' ? (m.behavior === 'foreground' ? 'Video' : 'Loop') : 'Audio'}{m.duration ? ` · ${formatDuration(m.duration)}` : ''}</span>
+                    <span className="dim">{m.generator ? "ASCII loop" : m.kind === "image" ? (m.behavior === 'foreground' ? 'Image' : 'Background') : m.kind === 'video' ? (m.behavior === 'foreground' ? 'Video' : 'Loop') : 'Audio'}{m.duration ? ` · ${formatDuration(m.duration)}` : ''}</span>
                   </div>
                 </div>
               ))}
             </div>
           )}
         <Transport />
+        {studio && <AsciiStudio existing={studio === 'new' ? undefined : studio} onClose={() => setStudio(null)} onSaved={(m) => setSel(m.id)} />}
       </section>
       <aside className="mb-props">
-        {current ? <Props key={current.id} item={current} folders={folders} onRemoved={() => setSel(null)} /> : <div className="dim" style={{ padding: 16 }}>Click an item to show it on screen. Its settings appear here.</div>}
+        {current ? <Props key={current.id} item={current} folders={folders} onRemoved={() => setSel(null)} onEdit={() => setStudio(current)} /> : <div className="dim" style={{ padding: 16 }}>Click an item to show it on screen. Its settings appear here.</div>}
       </aside>
     </div>
   )
 }
 
-function Props({ item, folders, onRemoved }: { item: MediaItem; folders: string[]; onRemoved: () => void }): ReactNode {
+function Props({ item, folders, onRemoved, onEdit }: { item: MediaItem; folders: string[]; onRemoved: () => void; onEdit: () => void }): ReactNode {
   const save = (p: Partial<MediaItem>): void => void api.invoke('media.update', { item: { ...item, ...p } })
   const [name, setName] = useState(item.name)
   const [tags, setTags] = useState((item.tags ?? []).join(', '))
@@ -119,7 +124,7 @@ function Props({ item, folders, onRemoved }: { item: MediaItem; folders: string[
   return (
     <div className="col" style={{ padding: 14, gap: 12 }} data-testid="media-props">
       <div className="mb-preview">
-        {item.kind === 'video' ? <video src={mediaUrl(item)} controls muted /> : item.kind === 'audio' ? <audio src={mediaUrl(item)} controls /> : <img src={mediaUrl(item)} alt="" />}
+        {item.generator ? <AsciiBackground params={item.generator.params} /> : item.kind === 'video' ? <video src={mediaUrl(item)} controls muted /> : item.kind === 'audio' ? <audio src={mediaUrl(item)} controls /> : <img src={mediaUrl(item)} alt="" />}
       </div>
       <label className="field"><span>Name</span><Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== item.name && save({ name: name.trim() })} data-testid="media-name" /></label>
       {item.kind !== 'audio' && (
@@ -146,8 +151,9 @@ function Props({ item, folders, onRemoved }: { item: MediaItem; folders: string[
       <div className="dim">{item.width ? `${item.width}×${item.height}` : ''}{item.duration ? ` · ${formatDuration(item.duration)}` : ''}</div>
       <div className="row">
         <Button variant="live" onClick={() => playMedia(item)}>Show now</Button>
+        {item.generator && <Button onClick={onEdit} data-testid="ascii-edit">Edit…</Button>}
         <div className="grow" />
-        <Button variant="ghost" onClick={() => { if (confirm(`Remove “${item.name}” from the media bin? (The file stays in the workspace folder.)`)) { void api.invoke('media.remove', { id: item.id }); onRemoved() } }}>Remove</Button>
+        <Button variant="ghost" onClick={() => { if (confirm(`Remove “${item.name}” from the media bin? ${item.generator ? '' : '(The file stays in the workspace folder.)'}`)) { void api.invoke('media.remove', { id: item.id }); onRemoved() } }}>Remove</Button>
       </div>
     </div>
   )
