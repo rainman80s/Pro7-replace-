@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand'
 import type { ID, MediaRef, Playlist, PlaylistItem } from '@shared/model'
-import { orderedSlides } from '@shared/model'
+import { DEFAULT_ARRANGEMENT_NAME, orderedSlides, slideInService } from '@shared/model'
 import { LOGO_SCREEN_DATA_URI, toast } from '@ui/index'
 import { api, useApp } from '../../app/store'
 import { adjacentPlayable, insertItem, itemTitle, presentationItem, removeItem } from './logic'
@@ -117,7 +117,11 @@ export async function retreat(): Promise<void> {
       const p = await s.loadPresentation(prev.presentationId)
       if (p) {
         selectItem(prev)
-        return goToSlide(p.id, Math.max(0, orderedSlides(p, prev.arrangementId).length - 1), { playlistId: playlist?.id, itemId: prev.id })
+        const ws = useApp.getState().workspace
+        const list = orderedSlides(p, prev.arrangementId, ws?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME)
+        let last = list.length - 1
+        while (last > 0 && !slideInService(list[last], ws?.serviceFilter)) last--
+        return goToSlide(p.id, Math.max(0, last), { playlistId: playlist?.id, itemId: prev.id })
       }
     }
   }

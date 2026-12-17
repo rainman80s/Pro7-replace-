@@ -3,13 +3,19 @@ import { useState, type ReactNode } from 'react'
 import type { Arrangement, ID, SlideGroup } from '@shared/model'
 import { GROUP_PALETTE, groupColor } from '@shared/editor-reflow'
 import { uid } from '@shared/editor-util'
-import { Button, Input, Select } from '@ui/index'
+import { insertBlankBetweenSections, duplicateArrangement } from '@shared/arrangements'
+import { applyGroupColors, matchGroupColor } from '@shared/group-colors'
+import { DEFAULT_ARRANGEMENT_NAME, pickArrangement } from '@shared/model'
+import { Button, Input, Select, toast } from '@ui/index'
+import { useApp } from '../../app/store'
 import { commit, useDoc, useEditor } from './store'
 
 export function ArrangeMode(): ReactNode {
   const doc = useDoc()
   const slideIds = useEditor((s) => s.slideIds)
+  const workspace = useApp((s) => s.workspace)
   const [arrId, setArrId] = useState<ID | null>(null)
+  const [copyName, setCopyName] = useState<string | null>(null)
   if (!doc) return null
   const arr = doc.arrangements.find((a) => a.id === (arrId ?? doc.activeArrangementId)) ?? doc.arrangements[0]
   const upGroup = (id: ID, p: Partial<SlideGroup>, label: string): void => commit((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) }), label, `group:${id}:${Object.keys(p).join()}`)
@@ -23,6 +29,26 @@ export function ArrangeMode(): ReactNode {
     const a: Arrangement = { id: uid(), name: doc.arrangements.length ? `Arrangement ${doc.arrangements.length + 1}` : 'Default', groupIds: doc.groups.map((g) => g.id) }
     commit((d) => ({ ...d, arrangements: [...d.arrangements, a], activeArrangementId: d.activeArrangementId ?? a.id }), 'New arrangement')
     setArrId(a.id)
+  }
+  const inUseId = pickArrangement(doc, undefined, workspace?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME)?.id
+  const addBlanks = (): void => {
+    if (!arr) return
+    const next = insertBlankBetweenSections(doc, arr.id, uid, matchGroupColor('Blank', workspace?.groupColors))
+    if (next === doc) return void toast('Blank groups are already between the sections', 'info')
+    commit(() => next, 'Insert blank between sections')
+  }
+  const copyArrangement = (): void => {
+    if (!arr || copyName === null) return
+    const r = duplicateArrangement(doc, arr.id, copyName, uid)
+    setCopyName(null)
+    if (!r) return
+    commit(() => r.doc, 'New arrangement from…')
+    setArrId(r.arrangement.id)
+  }
+  const matchColours = (): void => {
+    const next = applyGroupColors(doc, workspace?.groupColors, true)
+    if (next === doc) return void toast('Group colours already match', 'info')
+    commit(() => next, 'Match group colours')
   }
   return (
     <div className="ed-arrange scroll" data-testid="arrange">
@@ -41,18 +67,30 @@ export function ArrangeMode(): ReactNode {
             </div>
           ))}
         </div>
-        <Button style={{ marginTop: 8 }} onClick={newGroupFromSelection} disabled={!slideIds.length}>New section from selected slides</Button>
+        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+          <Button onClick={newGroupFromSelection} disabled={!slideIds.length}>New section from selected slides</Button>
+          <Button onClick={matchColours} data-testid="match-colours">Match group colours</Button>
+        </div>
       </section>
       <section>
         <h3>Arrangement <span className="dim" style={{ fontSize: 13 }}>— the order sections are played</span></h3>
         <div className="row" style={{ marginBottom: 8 }}>
           {doc.arrangements.length > 0 && (
             <Select value={arr?.id ?? ''} onChange={(e) => setArrId(e.target.value)}>
-              {doc.arrangements.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === doc.activeArrangementId ? ' (in use)' : ''}</option>)}
+              {doc.arrangements.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === inUseId ? ' (in use)' : ''}</option>)}
             </Select>
           )}
           <Button onClick={newArrangement}>+ New arrangement</Button>
-          {arr && arr.id !== doc.activeArrangementId && <Button variant="primary" onClick={() => commit((d) => ({ ...d, activeArrangementId: arr.id }), 'Use arrangement')}>Use this one</Button>}
+          {arr && copyName === null && <Button onClick={() => setCopyName(`${workspace?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME}`)} data-testid="arr-copy">New arrangement from…</Button>}
+          {arr && copyName !== null && (
+            <>
+              <Input autoFocus value={copyName} onChange={(e) => setCopyName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') copyArrangement(); if (e.key === 'Escape') setCopyName(null) }} data-testid="arr-copy-name" style={{ width: 150 }} />
+              <Button variant="primary" onClick={copyArrangement}>Copy “{arr.name}”</Button>
+              <Button variant="ghost" onClick={() => setCopyName(null)}>Cancel</Button>
+            </>
+          )}
+          {arr && <Button onClick={addBlanks} data-testid="arr-blanks">Insert blank between sections</Button>}
+          {arr && arr.id !== inUseId && <Button variant="primary" onClick={() => commit((d) => ({ ...d, activeArrangementId: arr.id }), 'Use arrangement')}>Use this one</Button>}
           {doc.activeArrangementId && <Button variant="ghost" onClick={() => commit((d) => ({ ...d, activeArrangementId: undefined }), 'Play slides in order')}>Play slides in document order</Button>}
         </div>
         {!arr && <p className="dim">No arrangement: slides play top to bottom. Create one to repeat choruses or reorder sections.</p>}

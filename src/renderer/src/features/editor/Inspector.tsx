@@ -298,6 +298,7 @@ function SlideProps(): ReactNode {
           <Row label={kindDoc === 'theme' ? 'Name' : 'Label'}><TextInput value={slide.label ?? ''} placeholder={kindDoc === 'theme' ? 'Template name' : 'e.g. Chorus 1'} onChange={(label) => up((s) => ({ ...s, label: label || undefined }), 'Label')} testid="slide-label" /></Row>
           {kindDoc === 'presentation' && (
             <>
+              <Row label="Service"><Seg value={slide.service ?? 'both'} options={[{ v: 'both', label: 'Both' }, { v: '1st', label: '1st only' }, { v: '2nd', label: '2nd only' }]} onChange={(v) => up((s) => ({ ...s, service: v === 'both' ? undefined : v }), 'Service')} /></Row>
               <Row label="Show">
                 <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={slide.enabled !== false} onChange={(e) => up((s) => ({ ...s, enabled: e.target.checked ? undefined : false }), e.target.checked ? 'Enable slide' : 'Skip slide')} /><span className="dim">Include when presenting</span></label>
               </Row>

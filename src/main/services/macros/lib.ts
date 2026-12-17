@@ -4,7 +4,7 @@
  */
 import type { ActionTypeInfo, ParamSpec } from '@shared/control'
 import type { ID, Presentation } from '@shared/model'
-import { orderedSlides } from '@shared/model'
+import { DEFAULT_ARRANGEMENT_NAME, orderedSlides } from '@shared/model'
 import { api } from '../../core/api'
 import { live, type ActionHandler } from '../../core/live'
 import { library } from '../../core/library'
@@ -100,7 +100,7 @@ export function liveCursor(): { presentationId: ID; arrangementId?: ID; playlist
 export function currentPresentation(): { p: Presentation; slides: ReturnType<typeof orderedSlides> } | null {
   const c = liveCursor()
   const p = c ? library.get(c.presentationId) : null
-  return p ? { p, slides: orderedSlides(p, c!.arrangementId) } : null
+  return p ? { p, slides: orderedSlides(p, c!.arrangementId, workspace.config?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME) } : null
 }
 
 /** The playlist navigation acts on: the one that is live, else the first. */
