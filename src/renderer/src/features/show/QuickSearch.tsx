@@ -94,7 +94,7 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }): ReactNode {
     <Modal title={title} onClose={onClose} width={620} className="qs" data-testid="quick-search">
       <div className="qs-input">
         <Icon name="search" size={18} />
-        <input autoFocus data-autofocus="" data-testid="quick-search-input" value={q} placeholder="Type a song title, a lyric line or a CCLI number" spellCheck={false}
+        <input autoFocus data-autofocus="" data-testid="quick-search-input" value={q} placeholder="Song, lyric, Bible verse (jn 3 16), background, or a web link for a QR code" spellCheck={false}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(rows.length - 1, a + 1)) }

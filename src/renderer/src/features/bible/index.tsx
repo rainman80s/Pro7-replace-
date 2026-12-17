@@ -7,6 +7,7 @@ import { SlideThumb } from '@shared/render/SlideView'
 import { Button, Empty, Field, Input, Select, toast } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { api, readDoc, useApp } from '../../app/store'
+import { bibleSearchProvider } from './search'
 import './bible.css'
 
 type Lookup = Awaited<ReturnType<typeof api.invoke<'bible.lookup'>>>
@@ -153,5 +154,5 @@ function BibleView(): ReactNode {
   )
 }
 
-export default defineFeature({ id: 'bible', views: [{ id: 'bible', title: 'Bible', order: 40, component: BibleView }] })
+export default defineFeature({ id: 'bible', views: [{ id: 'bible', title: 'Bible', order: 40, component: BibleView }], searchProviders: [bibleSearchProvider] })
 export type { Passage }
