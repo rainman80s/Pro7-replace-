@@ -11,6 +11,7 @@
  */
 import type { Presentation } from './model'
 import { applyReflow, headingName, parseReflow, presentationToText, BLANK } from './editor-reflow'
+import { isDirectionLine, slideLineCounts, splitLongLine } from './lyric-lines'
 import { ALWAYS_CAP, correctText, type CorrectorConfig } from './lyric-corrector'
 
 export interface LyricFormatSettings {
@@ -72,33 +73,23 @@ function stripTrailing(line: string): string {
   return line.replace(/([!?])\1+$/, '$1').replace(/(?:\s*[,;:.\-–—]+)+\s*$/, '').trimEnd()
 }
 
-/** Merge broken lines greedily while the result fits `max` and the earlier line doesn't end a sentence. */
-function mergeLines(lines: string[], max: number, merge: boolean): string[] {
-  const out: string[] = []
-  for (const raw of lines) {
-    const line = clean(raw)
-    if (!line) continue
-    const cur = out[out.length - 1]
-    if (merge && cur !== undefined && !TERMINAL.test(cur) && cur.length + 1 + line.length <= max && (/^\p{Ll}/u.test(line) || cur.length < max * 0.6)) {
-      out[out.length - 1] = `${cur} ${line}`
-    } else out.push(line)
-  }
-  return out
-}
+interface LyricLine { text: string; dirs: string[] }
 
-/** Split a line longer than `max` at word boundaries into balanced pieces (preferring commas). */
-function splitLong(line: string, max: number): string[] {
-  if (line.length <= max) return [line]
-  const n = Math.ceil(line.length / max)
-  const words = line.split(' ')
-  const target = line.length / n
-  const out: string[] = []
-  let cur = ''
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w
-    if (cur && out.length < n - 1 && (next.length > max || (cur.length >= target * 0.9 && /,$/.test(cur)) || next.length > target * 1.15)) { out.push(cur); cur = w } else cur = next
+/**
+ * Merge a broken line into the previous one when the earlier line doesn't end a sentence, the result fits `max`,
+ * and it reads as a continuation (starts lowercase) or the earlier line is only a short fragment.
+ */
+function mergeLines(lines: LyricLine[], max: number, merge: boolean): LyricLine[] {
+  const out: LyricLine[] = []
+  for (const raw of lines) {
+    const text = clean(raw.text)
+    if (!text) continue
+    const cur = out[out.length - 1]
+    if (merge && cur && !TERMINAL.test(cur.text) && cur.text.length + 1 + text.length <= max && (/^\p{Ll}/u.test(text) || cur.text.length < max * 0.6)) {
+      cur.text = `${cur.text} ${text}`
+      cur.dirs.push(...raw.dirs)
+    } else out.push({ text, dirs: [...raw.dirs] })
   }
-  if (cur) out.push(cur)
   return out
 }
 
@@ -149,9 +140,9 @@ export function formatLyricText(text: string, s: LyricFormatSettings, tally?: { 
   for (const sec of sections) {
     let pendingHead = sec.head
     const flat: string[] = []
-    const emit = (lines: string[]): void => {
-      for (let i = 0; i < lines.length; i += per) {
-        outBlocks.push([...(pendingHead ? [pendingHead] : []), ...lines.slice(i, i + per)].join('\n'))
+    const emit = (slides: string[]): void => {
+      for (const sl of slides) {
+        outBlocks.push([...(pendingHead ? [pendingHead] : []), sl].join('\n'))
         pendingHead = null
       }
     }
@@ -162,13 +153,35 @@ export function formatLyricText(text: string, s: LyricFormatSettings, tally?: { 
     if (flat.length) emit(finish(flat))
     else if (pendingHead) outBlocks.push(pendingHead)
   }
-  function finish(lines: string[]): string[] {
-    const before = lines.filter((l) => l.trim()).length
-    let out = mergeLines(lines, max, s.mergeShortLines).flatMap((l) => splitLong(l, max))
-    if (s.stripTrailingPunctuation) out = out.map(stripTrailing).filter(Boolean)
-    if (s.caseMode === 'sentence') out = out.map(sentenceCase)
-    if (tally) tally.reflowed += Math.abs(before - out.length)
-    return out
+  /** One section's run of lines → slide blocks: merge, case, split long lines, strip, then group `per` lines per slide. */
+  function finish(raw: string[]): string[] {
+    const before = raw.filter((l) => l.trim() && !isDirectionLine(l)).length
+    // Directions ("(Repeat Chorus x2)", "Tag") ride along with the lyric line before them; they never join a lyric line.
+    const lyric: LyricLine[] = []
+    const lead: string[] = []
+    for (const l of raw) {
+      if (!l.trim()) continue
+      if (isDirectionLine(l)) (lyric.length ? lyric[lyric.length - 1].dirs : lead).push(l.trim())
+      else lyric.push({ text: l, dirs: [] })
+    }
+    if (!lyric.length) return lead.length ? [lead.join('\n')] : []
+    lyric[0].dirs.unshift(...lead)
+    const merged = mergeLines(lyric, max, s.mergeShortLines)
+    const flat: LyricLine[] = []
+    for (const m of merged) {
+      const cased = s.caseMode === 'sentence' ? sentenceCase(m.text) : m.text
+      const pieces = splitLongLine(cased, max).map((t) => (s.stripTrailingPunctuation ? stripTrailing(t) : t)).filter(Boolean)
+      pieces.forEach((t, i) => flat.push({ text: t, dirs: i === pieces.length - 1 ? m.dirs : [] }))
+    }
+    if (tally) tally.reflowed += Math.abs(before - flat.length)
+    const slides: string[] = []
+    let at = 0
+    for (const c of slideLineCounts(flat.length, per)) {
+      const chunk = flat.slice(at, at + c)
+      at += c
+      slides.push([...chunk.map((x) => x.text), ...chunk.flatMap((x) => x.dirs)].join('\n'))
+    }
+    return slides
   }
   return outBlocks.join('\n\n')
 }

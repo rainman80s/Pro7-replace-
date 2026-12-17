@@ -8,7 +8,7 @@ export function textElement(size: Size, opts: Partial<TextElement> = {}): TextEl
   return {
     id: uid(), type: 'text', name: 'Text', role: 'body',
     frame: { x: Math.round((size.width - w) / 2), y: Math.round((size.height - h) / 2), w, h },
-    paragraphs: [{ runs: [{ text: 'Double-click to edit' }] }],
+    paragraphs: [{ runs: [{ text: '' }] }], placeholder: 'Double-click to edit',
     style: { fontFamily: 'Reach Sans', fontSize: Math.round(size.height * 0.06), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 },
     align: 'center', verticalAlign: 'middle', autoFit: true, ...opts
   }

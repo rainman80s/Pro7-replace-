@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { formatPresentation, DEFAULT_LYRIC_FORMAT_DOC, type LyricFormatDoc } from '@shared/lyric-format'
+import { useLyricFormat } from './lyricFormatStore'
+import { formatPresentation } from '@shared/lyric-format'
 import { Button, toast } from '@ui/index'
 import { api } from '../../app/store'
 import { FormatSettingsForm } from '../lyrics/FormatSettings'
@@ -10,8 +11,9 @@ import { commit, getDoc } from './store'
 export function FormatSong(): ReactNode {
   const [open, setOpen] = useState(false)
   const [bulk, setBulk] = useState(false)
-  const [doc, setDoc] = useState<LyricFormatDoc>(DEFAULT_LYRIC_FORMAT_DOC)
-  useEffect(() => { void api.invoke('lyrics.settings').then(setDoc).catch(() => {}) }, [])
+  const doc = useLyricFormat((s) => s.doc)
+  const setFormat = useLyricFormat((s) => s.setFormat)
+  useEffect(() => { useLyricFormat.getState().load() }, [])
   const run = (): void => {
     const cur = getDoc()
     if (!cur) return
@@ -28,10 +30,10 @@ export function FormatSong(): ReactNode {
       <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)} aria-label="Format options" data-testid="format-options">▾</Button>
       {open && (
         <div className="card" style={{ position: 'absolute', right: 0, top: 30, zIndex: 20, width: 330, padding: 12, background: 'var(--bg-raised, var(--bg))', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }} data-testid="format-popover">
-          <FormatSettingsForm value={doc.format} onChange={(format) => setDoc((d) => ({ ...d, format }))} />
+          <FormatSettingsForm value={doc.format} onChange={(format) => setFormat(format)} />
           <div className="row" style={{ gap: 6, marginTop: 10 }}>
             <Button size="sm" variant="primary" onClick={run}>Format</Button>
-            <Button size="sm" onClick={() => void api.invoke('lyrics.setSettings', { format: doc.format }).then(() => toast('Saved as default', 'success'))}>Save as default</Button>
+            <Button size="sm" onClick={() => { setFormat(doc.format, true); toast('Saved as default', 'success') }}>Save as default</Button>
             <div className="grow" />
             <Button size="sm" variant="ghost" onClick={() => { setOpen(false); setBulk(true) }} data-testid="format-all-open">All songs…</Button>
           </div>

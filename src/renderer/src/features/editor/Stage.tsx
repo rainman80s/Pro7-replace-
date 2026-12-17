@@ -283,7 +283,12 @@ export function Stage({ zoom, setZoom }: { zoom: number | 'fit'; setZoom: (z: nu
           {editable && (
             <svg className="ed-overlay" width={size.width} height={size.height} viewBox={`0 0 ${size.width} ${size.height}`}>
               {elements.filter((x) => !x.hidden && !selection.includes(x.id) && x.type === 'text' && !(x as TextElement).paragraphs.some((p) => p.runs.some((r) => r.text))).map((x) => (
-                <rect key={x.id} x={x.frame.x} y={x.frame.y} width={x.frame.w} height={x.frame.h} transform={x.rotation ? `rotate(${x.rotation} ${x.frame.x + x.frame.w / 2} ${x.frame.y + x.frame.h / 2})` : undefined} className="ed-empty-box" style={{ strokeWidth: 1.5 / z, strokeDasharray: `${6 / z} ${4 / z}` }} />
+                <g key={x.id} transform={x.rotation ? `rotate(${x.rotation} ${x.frame.x + x.frame.w / 2} ${x.frame.y + x.frame.h / 2})` : undefined}>
+                  <rect x={x.frame.x} y={x.frame.y} width={x.frame.w} height={x.frame.h} className="ed-empty-box" style={{ strokeWidth: 1.5 / z, strokeDasharray: `${6 / z} ${4 / z}` }} />
+                  {(x as TextElement).placeholder && editingId !== x.id && (
+                    <text className="ed-placeholder" x={x.frame.x + x.frame.w / 2} y={x.frame.y + x.frame.h / 2} textAnchor="middle" dominantBaseline="central" style={{ fontSize: Math.min((x as TextElement).style.fontSize ?? 48, x.frame.h * 0.5), fontFamily: 'inherit' }}>{(x as TextElement).placeholder}</text>
+                  )}
+                </g>
               ))}
               {selected.map((x) => (
                 <rect key={x.id} x={x.frame.x} y={x.frame.y} width={x.frame.w} height={x.frame.h} transform={x.rotation ? `rotate(${x.rotation} ${x.frame.x + x.frame.w / 2} ${x.frame.y + x.frame.h / 2})` : undefined} className={`ed-sel-box ${x.locked ? 'locked' : ''}`} style={{ strokeWidth: 2 / z }} />

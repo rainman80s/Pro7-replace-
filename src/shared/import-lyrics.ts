@@ -9,7 +9,8 @@
  * "CHORUS 2:", "Pre-Chorus", "Bridge (x2)") starts a new group. Text before the first heading is ungrouped.
  */
 import type { Arrangement, ID, Presentation, PresentationMeta, Size, Slide, SlideGroup, TextElement } from './model'
-import { DEFAULT_SIZE, textToParagraphs } from './model'
+import { isDirectionLine, directionText, slideLineCounts } from './lyric-lines'
+import { DEFAULT_ARRANGEMENT_NAME, DEFAULT_LYRIC_FONT_RATIO, DEFAULT_SIZE, textToParagraphs } from './model'
 
 export function newImportId(): ID {
   const b = new Uint8Array(8)
@@ -22,6 +23,8 @@ export interface LyricSection {
   name: string
   /** One entry per slide; each entry is the slide's lines joined with \n. */
   slides: string[]
+  /** Performance directions found with each slide ("Repeat Chorus x2"), parallel to `slides`. Shown as the slide label, never on screen. */
+  labels?: (string | undefined)[]
 }
 
 const SECTION_WORDS: Record<string, string> = {
@@ -61,7 +64,7 @@ export function parseSectionHeading(line: string): string | null {
 }
 
 export interface LyricParseOptions {
-  /** Split slides that have more than this many lines (0/undefined = keep the author's breaks). */
+  /** Lines per slide for blocks longer than this (default 2, balanced: no 1-line leftover). */
   linesPerSlide?: number
   /** Treat every line break as a new slide instead of blank lines. */
   slidePerLine?: boolean
@@ -72,21 +75,46 @@ export function parseLyricSections(text: string, opts: LyricParseOptions = {}): 
   const sections: LyricSection[] = []
   let current: LyricSection | null = null
   let buf: string[] = []
+  let dirs: string[] = []
+  let pendingDirs: string[] = []
+  const per = opts.linesPerSlide && opts.linesPerSlide > 0 ? opts.linesPerSlide : 2
+  const ensure = (): LyricSection => {
+    if (!current) { current = { name: '', slides: [] }; sections.push(current) }
+    if (!current.labels) current.labels = current.slides.map(() => undefined)
+    return current
+  }
   const flush = (): void => {
     if (!buf.length) return
-    if (!current) { current = { name: '', slides: [] }; sections.push(current) }
-    const n = opts.linesPerSlide && opts.linesPerSlide > 0 ? opts.linesPerSlide : 0
-    if (n && buf.length > n) for (let i = 0; i < buf.length; i += n) current.slides.push(buf.slice(i, i + n).join('\n'))
-    else current.slides.push(buf.join('\n'))
+    const sec = ensure()
+    let at = 0
+    const counts = slideLineCounts(buf.length, per)
+    counts.forEach((c, i) => {
+      sec.slides.push(buf.slice(at, at + c).join('\n'))
+      const own = i === counts.length - 1 ? [...pendingDirs, ...dirs] : []
+      sec.labels!.push(own.length ? own.join(' · ') : undefined)
+      at += c
+    })
     buf = []
+    dirs = []
+    pendingDirs = []
   }
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '')
     if (!line.trim()) { flush(); continue }
     const heading = buf.length === 0 ? parseSectionHeading(line) : null
     if (heading) {
-      current = { name: heading, slides: [] }
+      current = { name: heading, slides: [], labels: [] }
       sections.push(current)
+      pendingDirs = []
+      continue
+    }
+    if (isDirectionLine(line)) {
+      const d = directionText(line)
+      if (buf.length) dirs.push(d)
+      else if (current && current.slides.length) {
+        const k = current.labels!.length - 1
+        current.labels![k] = [current.labels![k], d].filter(Boolean).join(' · ')
+      } else pendingDirs.push(d)
       continue
     }
     buf.push(line.trim())
@@ -113,7 +141,7 @@ export function makeLyricSlide(text: string, size: Size = DEFAULT_SIZE): Slide {
     id: newImportId(), type: 'text', role: 'lyrics', name: 'Lyrics',
     frame: { x: size.width * 0.08, y: size.height * 0.1, w: size.width * 0.84, h: size.height * 0.8 },
     paragraphs: textToParagraphs(text), align: 'center', verticalAlign: 'middle', autoFit: true,
-    style: { fontFamily: 'Reach Sans', fontSize: Math.round(size.height * 0.085), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
+    style: { fontFamily: 'Reach Sans', fontSize: Math.round(size.height * DEFAULT_LYRIC_FONT_RATIO), fontWeight: 600, color: '#FFFFFF', lineHeight: 1.2 }
   }
   return { id: newImportId(), elements: [el] }
 }
@@ -135,17 +163,37 @@ export function presentationFromSections(title: string, sections: LyricSection[]
   const now = new Date().toISOString()
   const slides: Slide[] = []
   const groups: SlideGroup[] = []
+  // Label order, repeats included (V1, C, V2, C, Bridge) → the default arrangement.
+  const order: ID[] = []
+  const byName = new Map<string, { group: SlideGroup; texts: string[] }>()
   for (const sec of sections) {
-    const made = sec.slides.map((t) => makeLyricSlide(t, size))
-    if (!made.length && sec.name) made.push(makeLyricSlide('', size))
+    const key = sec.name.toLowerCase()
+    const prior = sec.name ? byName.get(key) : undefined
+    // A repeated label with no lyrics of its own, or with exactly the same lyrics, reuses the existing group.
+    if (prior && (!sec.slides.length || (sec.slides.length === prior.texts.length && sec.slides.every((t, i) => t === prior.texts[i])))) {
+      order.push(prior.group.id)
+      continue
+    }
+    const made = sec.slides.map((t, i) => {
+      const sl = makeLyricSlide(t, size)
+      const label = sec.labels?.[i]
+      return label ? { ...sl, label } : sl
+    })
     slides.push(...made)
-    if (sec.name) groups.push({ id: newImportId(), name: sec.name, color: sectionColor(sec.name), slideIds: made.map((s) => s.id) })
+    if (sec.name && made.length) {
+      const group: SlideGroup = { id: newImportId(), name: sec.name, color: sectionColor(sec.name), slideIds: made.map((s) => s.id) }
+      groups.push(group)
+      order.push(group.id)
+      byName.set(key, { group, texts: sec.slides })
+    }
   }
   if (!slides.length) slides.push(makeLyricSlide('', size))
   const arrangements: Arrangement[] = []
   if (sequence?.length) {
     const arr = buildArrangement(groups, sequence, arrangementName)
     if (arr) arrangements.push(arr)
+  } else if (order.length > groups.length) {
+    arrangements.push({ id: newImportId(), name: arrangementName?.trim() || DEFAULT_ARRANGEMENT_NAME, groupIds: order })
   }
   const cleanMeta: PresentationMeta = {}
   for (const [k, v] of Object.entries(restMeta)) if (v !== undefined && v !== '') cleanMeta[k] = v

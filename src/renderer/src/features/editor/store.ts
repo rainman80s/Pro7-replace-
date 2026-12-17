@@ -11,7 +11,7 @@ import { orderedSlides } from '@shared/model'
 import { canRedo, canUndo, createHistory, pushHistory, redo as redoH, undo as undoH, type History } from '@shared/editor-history'
 import { linkedSource, normalizeSlide, setVariant } from '@shared/editor-variants'
 import { mergePresentation } from '@shared/editor-merge'
-import { clone, cloneSlide, reId, sameJson, uid } from '@shared/editor-util'
+import { clone, cloneSlide, offsetNewElement, reId, sameJson, uid } from '@shared/editor-util'
 import { THEMES_DOC, allThemes } from '@shared/themes'
 import { BUILTIN_STAGE_LAYOUTS, STAGE_LAYOUTS_DOC, allStageLayouts } from '@shared/editor-stagelayouts'
 import type { TextRange } from '@shared/editor-richtext'
@@ -305,7 +305,8 @@ export function setFrames(frames: Record<ID, { frame?: Rect; rotation?: number }
 }
 
 export function addElement(el: SlideElement, label = 'Add'): void {
-  updateElements((els) => [...els, el], label)
+  const size = getDoc()?.size
+  updateElements((els) => [...els, size ? offsetNewElement(els, el, size) : el], label)
   set({ selection: [el.id], editingId: null, tab: 'design' })
 }
 

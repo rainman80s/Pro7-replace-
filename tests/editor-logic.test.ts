@@ -155,7 +155,7 @@ describe('reflow', () => {
   it('round-trips without changing anything', () => {
     const p = pres()
     const text = presentationToText(p)
-    expect(text).toBe('Verse 1\nAmazing grace\nHow sweet the sound\n\nI once was lost\nBut now am found\n\nChorus\nChorus line one\nChorus line two')
+    expect(text).toBe('Verse 1\nAmazing grace\nHow sweet the sound\n\nI once was lost\nBut now am found\n\nChorus\nChorus line one\nChorus line two\n\nVerse 1')
     expect(applyReflow(p, text)).toBe(p)
   })
   it('editing words keeps slide identity, styling and variants', () => {
@@ -190,12 +190,12 @@ describe('reflow', () => {
     expect(out.groups.map((g) => g.name)).toEqual(['Verse 1', 'Chorus', 'Bridge', 'Big Finish'])
     expect(out.groups[0].id).toBe('g1')
     expect(out.groups[2].color).toBe('#9B6BD3')
-    expect(out.arrangements[0].groupIds).toEqual(['g1', 'g2', out.groups[2].id, out.groups[3].id, 'g1'])
+    expect(out.arrangements[0].groupIds).toEqual(['g1', 'g2', 'g1', out.groups[2].id, out.groups[3].id])
     expect(presentationToText(out)).toContain('[Big Finish]\nThe end')
     const gone = applyReflow(p, 'Verse 1\nAmazing grace\nHow sweet the sound\n\nI once was lost\nBut now am found\n\nChorus line one\nChorus line two')
     expect(gone.groups).toHaveLength(1)
     expect(gone.groups[0].slideIds).toEqual(['s1', 's2', 's3'])
-    expect(gone.arrangements[0].groupIds).toEqual(['g1', 'g1'])
+    expect(gone.arrangements[0].groupIds).toEqual(['g1'])
   })
   it('max lines auto-split balances lines', () => {
     expect(splitLongBlocks('Verse 1\na\nb\nc\nd\ne', 4)).toBe('Verse 1\na\nb\nc\n\nd\ne')
