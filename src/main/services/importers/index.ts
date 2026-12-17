@@ -27,7 +27,7 @@ class CoreTarget implements ImportTarget {
   constructor(private ctx: ServiceContext) {}
   get mediaDir(): string { return this.ctx.workspace.mediaDir }
   async listPresentations(): Promise<Presentation[]> { return this.ctx.library.all() }
-  async getPresentation(id: string): Promise<Presentation | null> { return this.ctx.library.get(id) }
+  async getPresentation(id: string): Promise<Presentation | null> { return this.ctx.library.load(id) }
   async savePresentations(list: Presentation[]): Promise<void> {
     if (!list.length) return
     // library.save stamps updatedAt; keep our fingerprint consistent by saving as-is
@@ -211,7 +211,7 @@ export default defineService({
       const playlists = (req.playlistIds ?? []).map((id) => ctx.library.getPlaylist(id)).filter((p): p is Playlist => !!p)
       const ids = new Set(req.presentationIds ?? [])
       for (const pl of playlists) for (const it of pl.items) if (it.type === 'presentation') ids.add(it.presentationId)
-      const pres = (ids.size ? [...ids].map((id) => ctx.library.get(id)) : req.format === 'csv' ? ctx.library.all() : []).filter((p): p is Presentation => !!p)
+      const pres = (ids.size ? await Promise.all([...ids].map((id) => ctx.library.load(id))) : req.format === 'csv' ? await ctx.library.all() : []).filter((p): p is Presentation => !!p)
       let bytes: Uint8Array
       switch (req.format) {
         case 'reachbundle': {

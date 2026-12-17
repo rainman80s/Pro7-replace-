@@ -254,7 +254,7 @@ export const live = new Live()
 
 export function registerLiveApi(): void {
   api.handle('live.get', () => live.state, 'public')
-  api.handle('live.goToSlide', (req) => live.goToSlide(req))
+  api.handle('live.goToSlide', async (req) => { await library.load(req.presentationId); return live.goToSlide(req) })
   api.handle('live.showSlide', ({ slide, size, title, layer, transition }) =>
     live.mutate((s) => {
       const ls: LiveSlide = {
@@ -296,7 +296,7 @@ export function registerLiveApi(): void {
   live.registerAction('live.clear', (p) => void live.clear((p.layer as LayerId | 'all') ?? 'all'))
   live.registerAction('live.next', () => void live.step(1))
   live.registerAction('live.prev', () => void live.step(-1))
-  live.registerAction('live.goToSlide', (p) => void live.goToSlide(p as never))
+  live.registerAction('live.goToSlide', (p) => void library.load((p as { presentationId: ID }).presentationId).then(() => live.goToSlide(p as never)))
   live.registerAction('live.flag', (p) => void live.mutate((s) => { s[p.flag as 'blackout' | 'logo' | 'frozen'] = !!p.value }))
   live.registerAction('media.play', (p) => void live.setMedia((p.layer as 'background' | 'video' | 'audio') ?? 'background', { media: p.media as LiveMedia['media'], loop: p.loop as boolean | undefined, muted: p.muted as boolean | undefined, playing: true }))
   live.registerAction('timer.start', (p) => void live.timer('start', p as never))

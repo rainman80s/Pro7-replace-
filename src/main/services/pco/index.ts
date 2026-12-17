@@ -62,7 +62,7 @@ export default defineService({
     }
     const status = (): IntegrationStatus => ({ id: 'pco', connected: !!creds(), account: account || undefined, lastSync: lastSync || undefined, error: lastError || undefined })
 
-    const librarySongs = (): LibrarySong[] => library.all().map((p) => ({ id: p.id, title: p.title, ccliNumber: p.meta.ccliNumber, kind: p.kind, arrangements: p.arrangements.map((a) => ({ id: a.id, name: a.name })) }))
+    const librarySongs = async (): Promise<LibrarySong[]> => (await library.all()).map((p) => ({ id: p.id, title: p.title, ccliNumber: p.meta.ccliNumber, kind: p.kind, arrangements: p.arrangements.map((a) => ({ id: a.id, name: a.name })) }))
 
     async function fetchPlan(serviceTypeId: string, planId: string, maxAgeMs = 0): Promise<PcoPlan> {
       const key = `${serviceTypeId}/${planId}`
@@ -101,7 +101,7 @@ export default defineService({
       const s = await settings()
       const plan = await fetchPlan(serviceTypeId, planId)
       const existing = findPlaylist(planId)
-      const songs = librarySongs()
+      const songs = await librarySongs()
       const r = syncPlaylist(existing, plan, { settings: s, resolveSong: resolver(s, songs), newId })
       const desired = desiredItems(plan, s)
       const timers = await workspace.readDoc<TimerDoc[]>('timers', [])
@@ -192,7 +192,7 @@ export default defineService({
       }
       if (JSON.stringify(links) !== JSON.stringify(s.songLinks)) await saveSettings({ songLinks: links })
       const existing = findPlaylist(planId)
-      const r = syncPlaylist(existing, plan, { settings: s, resolveSong: resolver({ ...s, songLinks: links }, librarySongs(), extra), decisions, newId })
+      const r = syncPlaylist(existing, plan, { settings: s, resolveSong: resolver({ ...s, songLinks: links }, await librarySongs(), extra), decisions, newId })
       const playlist = await library.savePlaylist(r.playlist)
       delete pending[playlist.id]
       if (timers?.length) {
@@ -220,7 +220,7 @@ export default defineService({
         if (!(when > cutoff)) continue // past services don't change
         try {
           const plan = await fetchPlan(src.serviceTypeId, src.ref)
-          const r = syncPlaylist(pl, plan, { settings: s, resolveSong: resolver(s, librarySongs()), newId })
+          const r = syncPlaylist(pl, plan, { settings: s, resolveSong: resolver(s, await librarySongs()), newId })
           const before = JSON.stringify(pending[pl.id] ?? [])
           if (r.changes.length) pending[pl.id] = r.changes
           else delete pending[pl.id]

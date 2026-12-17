@@ -67,14 +67,14 @@ export default defineService({
     let lastError = ''
     const token = (): string | null => local.getSecret('figma.token')
     const client = (): FigmaClient => { const t = token(); if (!t) throw new Error('Figma is not connected — add a personal access token in Integrations.'); return new FigmaClient(t) }
-    const linked = (): { id: ID; title: string; url?: string; syncedAt?: string }[] => library.all().filter((p) => docSource(p, 'figma')).map((p) => { const s = docSource(p, 'figma')!; return { id: p.id, title: p.title, url: s.url as string | undefined, syncedAt: s.syncedAt } })
+    const linked = async (): Promise<{ id: ID; title: string; url?: string; syncedAt?: string }[]> => (await library.all()).filter((p) => docSource(p, 'figma')).map((p) => { const s = docSource(p, 'figma')!; return { id: p.id, title: p.title, url: s.url as string | undefined, syncedAt: s.syncedAt } })
 
     async function doImport(req: FigmaImportReq): Promise<{ presentation: Presentation; changes: DocSlideChange[]; warnings: string[] }> {
       const ref = parseFigmaUrl(req.url)
       if (!ref) throw new Error('That doesn’t look like a Figma link. Copy it from Figma: Share → Copy link (or right-click a frame → Copy link to selection).')
       const c = client()
       const info = await c.inspect(ref.fileKey, ref.nodeId)
-      const existing = req.presentationId ? library.get(req.presentationId) : library.all().find((p) => { const s = docSource(p, 'figma'); return s?.ref === `${ref.fileKey}:${info.container.id}` }) ?? null
+      const existing = req.presentationId ? await library.load(req.presentationId) : (await library.all()).find((p) => { const s = docSource(p, 'figma'); return s?.ref === `${ref.fileKey}:${info.container.id}` }) ?? null
       const prevSrc = docSource(existing, 'figma')
       const wanted = req.frameIds ?? (prevSrc?.frameIds as string[] | undefined)
       const frames = info.frames.filter((f) => !wanted || wanted.includes(f.id))
@@ -112,7 +112,7 @@ export default defineService({
       return { presentation: saved, changes: sync.changes.filter((x) => x.type !== 'same'), warnings }
     }
 
-    api.handle('figma.status', () => ({ id: 'figma' as const, connected: !!token(), account: account || undefined, error: lastError || undefined, linked: linked() }), 'local')
+    api.handle('figma.status', async () => ({ id: 'figma' as const, connected: !!token(), account: account || undefined, error: lastError || undefined, linked: await linked() }), 'local')
     api.handle('figma.connect', async ({ token: t }) => {
       account = await new FigmaClient(t.trim()).me()
       local.setSecret('figma.token', t.trim()); local.set('figma.account', account)

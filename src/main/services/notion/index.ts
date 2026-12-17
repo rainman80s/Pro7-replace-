@@ -166,7 +166,7 @@ export default defineService({
     }
 
     const ref = (which: Which, pageIds: string[]): string => (which === 'announcements' && pageIds.length > 1 ? `announcements:${[...pageIds].sort().join(',')}` : pageIds[0])
-    const findExisting = (r: string): Presentation | null => library.all().find((p) => docSource(p, 'notion')?.ref === r) ?? null
+    const findExisting = async (r: string): Promise<Presentation | null> => (await library.all()).find((p) => docSource(p, 'notion')?.ref === r) ?? null
 
     api.handle('notion.status', async () => ({ ...status(), settings: await settings() }), 'local')
     api.handle('notion.connect', async ({ token: t }) => {
@@ -218,7 +218,7 @@ export default defineService({
     api.handle('notion.preview', async ({ which, pageIds }) => {
       const s = await settings()
       const { pages, specs, warnings, mode } = await loadSpecs(which, pageIds)
-      const existing = findExisting(ref(which, pageIds))
+      const existing = await findExisting(ref(which, pageIds))
       const m = s[which] ?? { databaseId: '' }
       // Diff against what's in the library without generating images/scripture (cheap): keys + source hashes.
       const fake: GeneratedSlide[] = specs.map((x) => ({ key: x.key, srcHash: x.srcHash, slide: { id: newId(), elements: [] }, label: specToDraft(x).label }))
@@ -235,7 +235,7 @@ export default defineService({
       const s = await settings()
       const { pages, specs, warnings } = await loadSpecs(which, pageIds)
       const r = ref(which, pageIds)
-      const existing = findExisting(r)
+      const existing = await findExisting(r)
       const { gen, warnings: w2 } = await generate(which, specs, pageIds[0])
       const theme = await themeById(ctx, themeId ?? s.themeId)
       const themedGen = gen.map((g) => ({ ...g, slide: themed([g.slide], theme, specs.find((x) => g.key.startsWith(x.key))?.kind)[0] }))

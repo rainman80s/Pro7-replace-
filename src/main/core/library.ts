@@ -1,5 +1,5 @@
 import { join, basename, extname, relative, sep } from 'node:path'
-import { promises as fs, readFileSync, statSync } from 'node:fs'
+import { promises as fs } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { app } from 'electron'
 import type { ID, MediaItem, Playlist, Presentation, Slide, TextElement } from '@shared/model'
@@ -241,24 +241,47 @@ class Library {
     return [...this.entries.values()].map((e) => e.summary).sort((a, b) => a.title.localeCompare(b.title))
   }
 
-  /** Full presentation. Loaded from disk on first use (one small synchronous read) and cached. */
+  private loading = new Map<ID, Promise<Presentation | null>>()
+
+  /**
+   * Full presentation, from the cache only. Never touches the disk: on a miss it starts an
+   * async load (see `load`) and returns null. Reading on the main thread would freeze the whole
+   * app when the file is slow to arrive — e.g. an iCloud "Optimize Storage" placeholder.
+   */
   get(id: ID): Presentation | null {
     const hit = this.presentations.get(id)
     if (hit) return hit
+    void this.load(id)
+    return null
+  }
+
+  /** Full presentation, reading it from disk (off the main thread) if it isn't cached yet. */
+  load(id: ID): Promise<Presentation | null> {
+    const hit = this.presentations.get(id)
+    if (hit) return Promise.resolve(hit)
+    const inflight = this.loading.get(id)
+    if (inflight) return inflight
     const file = this.fileById.get(id) ?? `${id}.reach`
-    try {
-      const p = JSON.parse(readFileSync(join(workspace.libraryDir, file), 'utf8')) as Presentation
-      if (!p?.id) return null
-      this.remember(p)
-      if (!this.entries.has(file)) {
-        const st = statSync(join(workspace.libraryDir, file))
-        this.setEntry(entryFor(file, st.mtimeMs, st.size, p))
-        this.saveIndex()
+    const path = join(workspace.libraryDir, file)
+    const job = (async (): Promise<Presentation | null> => {
+      try {
+        const p = JSON.parse(await fs.readFile(path, 'utf8')) as Presentation
+        if (!p?.id) return null
+        this.remember(p)
+        if (!this.entries.has(file)) {
+          const st = await fs.stat(path)
+          this.setEntry(entryFor(file, st.mtimeMs, st.size, p))
+          this.saveIndex()
+        }
+        return p
+      } catch {
+        return null
+      } finally {
+        this.loading.delete(id)
       }
-      return p
-    } catch {
-      return null
-    }
+    })()
+    this.loading.set(id, job)
+    return job
   }
 
   private remember(p: Presentation): void {
@@ -268,8 +291,10 @@ class Library {
   }
 
   /** Every presentation in full. Slow on big libraries (loads them all) — prefer summaries()/search(). */
-  all(): Presentation[] {
-    return [...this.entries.values()].map((e) => this.get(e.summary.id)).filter((p): p is Presentation => !!p)
+  async all(): Promise<Presentation[]> {
+    const out: Presentation[] = []
+    await pool([...this.entries.values()], SCAN_CONCURRENCY, async (e) => { const p = await this.load(e.summary.id); if (p) out.push(p) })
+    return out
   }
 
   async save(p: Presentation, opts: { silent?: boolean } = {}): Promise<Presentation> {
@@ -476,7 +501,7 @@ export const library = new Library()
 
 export function registerLibraryApi(): void {
   api.handle('library.list', () => library.summaries(), 'control')
-  api.handle('library.get', ({ id }) => library.get(id), 'control')
+  api.handle('library.get', ({ id }) => library.load(id), 'control')
   api.handle('library.save', ({ presentation }) => library.save(presentation))
   api.handle('library.create', ({ title, kind, text }) => library.create(title, kind, text))
   api.handle('library.delete', ({ id }) => library.delete(id))
