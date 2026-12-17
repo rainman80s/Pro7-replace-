@@ -4,9 +4,11 @@
  * Used by the macro editor, triggers, MIDI map, shortcuts — and exported for the slide inspector.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { allStageLayouts } from '@shared/editor-stagelayouts'
+import type { StageLayout } from '@shared/model'
 import { describeAction, type ActionTypeInfo, type ParamSpec } from '@shared/control'
 import { Input, Select, TextArea } from '@ui/index'
-import { api } from '../../app/store'
+import { api, useApp } from '../../app/store'
 import { useActionTypes } from './hooks'
 
 export interface PickedAction { type: string; params?: Record<string, unknown>; delay?: number }
@@ -21,6 +23,9 @@ function listFor(kind: ParamSpec['kind']): Promise<Option[]> {
     if (kind === 'message') return (await api.invoke('messages.list')).messages.map((m) => ({ value: m.id, label: m.name }))
     if (kind === 'prop') return (await api.invoke('props.list')).props.map((p) => ({ value: p.id, label: p.name }))
     if (kind === 'audioPlaylist') return (await api.invoke('audio.list')).playlists.map((p) => ({ value: p.id, label: p.name }))
+    if (kind === 'look') return (useApp.getState().workspace?.looks ?? []).map((l) => ({ value: l.id, label: l.name }))
+    if (kind === 'stageScreen') return (useApp.getState().workspace?.canvases ?? []).filter((c) => c.kind === 'stage').map((c) => ({ value: c.id, label: c.name }))
+    if (kind === 'stageLayout') return allStageLayouts((await api.invoke('workspace.readDoc', { name: 'stageLayouts' })) as StageLayout[] | null).map((l) => ({ value: l.id, label: l.name }))
     return []
   }
   if (!optionCache.has(kind)) {
@@ -33,7 +38,7 @@ function listFor(kind: ParamSpec['kind']): Promise<Option[]> {
 
 function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: unknown; onChange: (v: unknown) => void }): ReactNode {
   const [opts, setOpts] = useState<Option[]>([])
-  const isList = ['timer', 'macro', 'message', 'prop', 'audioPlaylist'].includes(spec.kind)
+  const isList = ['timer', 'macro', 'message', 'prop', 'audioPlaylist', 'look', 'stageScreen', 'stageLayout'].includes(spec.kind)
   useEffect(() => { if (isList) void listFor(spec.kind).then(setOpts) }, [spec.kind, isList])
   const v = value ?? ''
   let input: ReactNode

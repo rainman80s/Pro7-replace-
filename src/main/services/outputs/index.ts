@@ -1,4 +1,6 @@
 import { app, globalShortcut } from 'electron'
+import { allStageLayouts } from '@shared/editor-stagelayouts'
+import { effectiveCanvases } from '@shared/looks'
 import { allThemes } from '@shared/themes'
 import type { ID, Output, StageLayout, Theme } from '@shared/model'
 import type { OutputDescription } from '@shared/api'
@@ -55,7 +57,7 @@ function receiverList(): ReturnType<ReceiverRegistry['list']> {
 
 function buildPlan(): Plan {
   return planOutputs({
-    outputs: getOutputs(), canvases: ctx.workspace.config.canvases, displays: displays.planDisplays(),
+    outputs: getOutputs(), canvases: effectiveCanvases(ctx.workspace.config), displays: displays.planDisplays(),
     receivers: receiverList().map((r) => ({ id: r.id, name: r.name, connected: r.connected, width: r.width, height: r.height, lastSeen: r.lastSeen })),
     safeMode, ndiAvailable: ndiAvailable(), ndiReason: loadNdi().reason, runtime: windows.runtime(), safeModeShortcut: SAFE_MODE_LABEL,
     decklink: deckLinkPlanInput()
@@ -141,16 +143,17 @@ async function describe(req: { outputId?: ID; receiverId?: string; canvasId?: ID
   const outputs = getOutputs()
   const output = outputs.find((o) => !isGroup(o) && (o.id === req.outputId || (req.receiverId && o.target.type === 'network' && o.target.receiverId === req.receiverId))) ?? null
   // Resolve fresh (cheap): the coalesced plan can lag the `outputs.changed` event that triggered this call.
-  const resolved = output ? resolveOutputs(outputs, ws.canvases).get(output.id) : undefined
+  const canvases = effectiveCanvases(ws) // the active look applied
+  const resolved = output ? resolveOutputs(outputs, canvases).get(output.id) : undefined
   const canvasId = resolved?.canvasId ?? req.canvasId ?? (req.receiverId ? undefined : ws.canvases[0]?.id)
   const rec = req.receiverId ? registry.get(req.receiverId) : undefined
   const receiver = rec ? { id: rec.id, name: rec.name } : null
-  const canvas = ws.canvases.find((c) => c.id === canvasId)
+  const canvas = canvases.find((c) => c.id === canvasId)
   if (!canvas) return req.receiverId ? ({ output: null, canvas: null as never, workspace: ws, receiver, serverTime: Date.now() } as OutputDescription) : null
   let stageLayout: StageLayout | null = null
   if (canvas.kind === 'stage') {
     const layouts = await ctx.workspace.readDoc<StageLayout[]>('stageLayouts', [])
-    stageLayout = layouts.find((l) => l.id === canvas.stageLayoutId) ?? layouts[0] ?? null
+    stageLayout = allStageLayouts(layouts).find((l) => l.id === canvas.stageLayoutId) ?? layouts[0] ?? null
   }
   const canvasTheme = canvas.themeId ? (allThemes(await ctx.workspace.readDoc<Theme[] | null>('themes', null)).find((t) => t.id === canvas.themeId) ?? null) : null
   const regionId = resolved ? resolved.regionId : req.regionId

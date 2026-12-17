@@ -124,6 +124,8 @@ export interface Presentation {
   arrangements: Arrangement[]
   activeArrangementId?: ID
   themeId?: ID
+  /** Default destination for this presentation's slides (a slide's own destination wins). */
+  destination?: SlideDestination
   meta: PresentationMeta
   createdAt: string
   updatedAt: string
@@ -173,6 +175,28 @@ export interface Slide {
   autoAdvance?: number
   /** Which service this slide is for ('both' / undefined = every service). */
   service?: ServiceTag
+  /** Which screens the slide layer goes to. Omitted = the presentation's default, else every audience screen. */
+  destination?: SlideDestination
+}
+
+/** Slide destination: the screens a slide goes to. Empty / missing = all audience screens (see shared/looks.ts). */
+export interface SlideDestination {
+  canvasIds: ID[]
+}
+
+/**
+ * A Look (audience preset): which screens are on and what each shows. Entries a look does not mention
+ * fall back to the screen's own settings. Stored in WorkspaceConfig.looks; one is active at a time.
+ */
+export interface Look {
+  id: ID
+  name: string
+  /** Canvas id → screen on/off. */
+  screens?: Record<ID, boolean>
+  /** Canvas id → which layers show. */
+  layers?: Record<ID, Partial<Record<LayerId, boolean>>>
+  /** Canvas id → theme override (null = no theme). */
+  themes?: Record<ID, ID | null>
 }
 
 export type ServiceTag = '1st' | '2nd' | 'both'
@@ -413,6 +437,8 @@ export interface LiveSlide {
   playlistId?: ID
   playlistItemId?: ID
   transition?: Transition
+  /** Resolved destination (slide, else presentation default). Omitted = all audience screens. */
+  destination?: SlideDestination
 }
 
 export interface LiveMedia {
@@ -529,6 +555,9 @@ export interface WorkspaceConfig {
   groupColors?: Record<string, string>
   /** Which service is being run: slides tagged for the other service are dimmed and skipped. */
   serviceFilter?: ServiceFilter
+  /** Audience look presets and the active one (see shared/looks.ts). */
+  looks?: Look[]
+  activeLookId?: ID | null
 }
 
 /* ───────────────────────────── Helpers ───────────────────────────── */
