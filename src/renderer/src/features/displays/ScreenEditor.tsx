@@ -5,7 +5,7 @@ import { deckLinkModeLabel, sortDeckLinkModes, KEYING_LABELS, type DeckLinkKeyin
 import { destinationLabel, fitRect, isGroup, routeWarnings, type TestPatternId } from '@shared/outputs'
 import { colorFilterCss, normalizePlacement, placementCss } from '@shared/placement'
 import { OutputSurface } from '@shared/render/LiveCanvas'
-import { Button, ColorInput, Field, Input, NumberInput, SegmentedControl, Select, Slider, Tabs, confirm } from '@ui/index'
+import { Button, ColorInput, Field, Input, NumberInput, SegmentedControl, Select, Slider, Tabs, Toggle, confirm } from '@ui/index'
 import { api, useApp } from '../../app/store'
 import { CornerPin } from './Inspector'
 import { OutputMenu, type Choice } from './OutputMenu'
@@ -15,7 +15,7 @@ import { destSizeOf, groupFor, initialPlacement, modeOf, outputsFor, sourceSize,
 type Tab = 'hardware' | 'color' | 'pin' | 'alpha'
 const TABS: { id: Tab; label: string }[] = [{ id: 'hardware', label: 'Hardware' }, { id: 'color', label: 'Color' }, { id: 'pin', label: 'Corner Pin' }, { id: 'alpha', label: 'Alpha Key' }]
 const MODE_LABEL: Record<ScreenMode, string> = { single: 'Single', grouped: 'Grouped / mirrored', wall: 'Video wall split' }
-const PATTERNS: { id: TestPatternId | ''; name: string }[] = [{ id: '', name: 'Off (show live content)' }, { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Colour bars' }, { id: 'pixels', name: 'Pixel grid + size' }, { id: 'white', name: 'Full white' }, { id: 'black', name: 'Full black' }]
+const PATTERNS: { id: TestPatternId | ''; name: string }[] = [{ id: '', name: 'Off (show live content)' }, { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Color bars' }, { id: 'pixels', name: 'Pixel grid + size' }, { id: 'white', name: 'Full white' }, { id: 'black', name: 'Full black' }]
 const rectEq = (a: Rect, b: Rect): boolean => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 /** Right side of the Screen Configuration window, for the selected screen or region. */
@@ -135,7 +135,14 @@ export function ScreenEditor({ sel }: { sel: Sel }): ReactNode {
       <Preview src={src} dest={dest ?? src} output={output} canvas={canvas} sel={sel} name={label} unknownDest={!dest} />
 
       {h && !h.ok && h.status !== 'waiting' && <div className="dsp-warn bad" data-output-warning><PlainMessage text={health2(h.message, label)} /></div>}
-      {output && dest && !output.placement && routeWarnings({ sourceName: screenName, source: src, destName: label, dest, fit: output.transform?.fit, rotate: output.transform?.rotate }).map((w, i) => <div key={i} className={`dsp-warn ${w.level}`}>{w.text}</div>)}
+      {output && dest && !output.placement && routeWarnings({ sourceName: screenName, source: src, destName: label, dest, fit: output.transform?.fit, rotate: output.transform?.rotate }).map((w, i) => (
+        <div key={i} className={`dsp-warn row ${w.level}`}>
+          <span className="grow">{w.text}</span>
+          {w.level === 'warning' && (src.width !== dest.width || src.height !== dest.height) && (
+            <Button size="sm" variant="primary" data-match-display onClick={() => setSize(dest.width, dest.height)}>Match display size ({dest.width}×{dest.height})</Button>
+          )}
+        </div>
+      ))}
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="scr-tabs" />
       <div className="scr-tab-body">
@@ -151,11 +158,11 @@ export function ScreenEditor({ sel }: { sel: Sel }): ReactNode {
           <div className="row scr-foot">
             <label className="row"><input type="checkbox" checked={output.enabled} onChange={(e) => patch(output, { enabled: e.target.checked })} data-enabled /> Output on</label>
             <div className="grow" />
-            <Button size="sm" variant="ghost" onClick={() => void api.invoke('outputs.identifyOne', { id: output.id })}>Identify</Button>
+            <Button size="sm" icon="eye" onClick={() => void api.invoke('outputs.identifyOne', { id: output.id })}>Identify</Button>
             <Select style={{ width: 'auto' }} value={output.testPattern ?? ''} onChange={(e) => void api.invoke('outputs.testPattern', { id: output.id, pattern: (e.target.value || null) as TestPatternId | null })} aria-label="Test pattern">
               {PATTERNS.map((p) => <option key={p.id} value={p.id}>{p.id ? `Test: ${p.name}` : 'No test pattern'}</option>)}
             </Select>
-            <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: `Remove “${output.name}”?`, message: 'The display stays connected; it just stops showing this screen.', confirmLabel: 'Remove', danger: true })) { await removeOutput(output.id); setActiveId(null) } }}>Remove output</Button>
+            <Button size="sm" variant="danger" icon="trash" onClick={async () => { if (await confirm({ title: `Remove “${output.name}”?`, message: 'The display stays connected; it just stops showing this screen.', confirmLabel: 'Remove', danger: true })) { await removeOutput(output.id); setActiveId(null) } }}>Remove output</Button>
           </div>
         )}
       </div>
@@ -182,17 +189,28 @@ function Preview({ src, dest, output, canvas, sel, name, unknownDest }: { src: {
   const fit = output?.transform?.fit ?? 'contain'
   const rect = output?.placement ? normalizePlacement(output.placement) : fitRect(src, dest, fit)
   const crop = sel.regionId ? canvas.regions.find((r) => r.id === sel.regionId)?.rect : undefined
+  const bars = rect.x > 1 || rect.y > 1 || rect.x + rect.w < dest.width - 1 || rect.y + rect.h < dest.height - 1
+  // The frame is the destination; keep very wide/tall frames visible instead of a hairline.
+  const frameAspect = Math.min(8, Math.max(0.5, dest.width / dest.height))
   return (
     <div className="scr-preview" data-preview>
-      <div className="scr-frame" style={{ aspectRatio: `${dest.width} / ${dest.height}`, filter: colorFilterCss(output?.transform) }}>
+      <div className="scr-preview-cap dim" data-preview-src>Screen {src.width}×{src.height} ({aspectText(src.width, src.height)})</div>
+      <div className={`scr-frame ${bars ? 'bars' : ''}`} style={{ aspectRatio: `${frameAspect}`, filter: colorFilterCss(output?.transform) }} data-preview-frame>
         <div className="scr-pic" style={{ position: 'absolute', ...placementCss(rect, dest) }} data-preview-pic>
           <OutputSurface canvas={canvas} crop={crop} live={live} workspace={ws ?? undefined} fit="stretch" />
         </div>
         <span className="scr-frame-label">{name}</span>
       </div>
-      <div className="scr-preview-cap dim">{unknownDest ? 'Destination size not known yet' : `${dest.width}×${dest.height} frame`} · picture {rect.w}×{rect.h} at {rect.x},{rect.y}</div>
+      <div className="scr-preview-cap dim">{unknownDest ? 'Destination size not known yet' : `${dest.width}×${dest.height} output`}{bars ? ' · black bars where the picture doesn’t reach' : ''} · picture {rect.w}×{rect.h} at {rect.x},{rect.y}</div>
     </div>
   )
+}
+
+function aspectText(w: number, h: number): string {
+  const r = w / h
+  const known: [number, string][] = [[16 / 9, '16:9'], [16 / 10, '16:10'], [4 / 3, '4:3'], [21 / 9, '21:9'], [1, '1:1'], [9 / 16, '9:16']]
+  const k = known.find(([v]) => Math.abs(v - r) / v < 0.01)
+  return k ? k[1] : `${r >= 1 ? r.toFixed(r < 10 ? 2 : 1) : (1 / r).toFixed(2)}:1${r < 1 ? ' tall' : ''}`
 }
 
 function Hardware({ sel, output, src, dest, label, taken, onChoose, patch, setT }: {
@@ -220,7 +238,6 @@ function Hardware({ sel, output, src, dest, label, taken, onChoose, patch, setT 
       </Field>
       {output && (
         <>
-          <Field label="Name"><Input key={output.id} defaultValue={output.name} aria-label="Output name" onBlur={(e) => e.target.value.trim() && e.target.value !== output.name && patch({ name: e.target.value.trim() })} /></Field>
           <Field label="Mode">
             {t?.type === 'decklink' ? (
               <Select value={t.mode} aria-label="Video format" data-decklink-mode onChange={(e) => patch({ target: { ...t, mode: e.target.value } })}>
@@ -271,16 +288,16 @@ function Hardware({ sel, output, src, dest, label, taken, onChoose, patch, setT 
 function ColorTab({ output, setT }: { output: Output; setT: (p: Partial<OutputTransform>) => void }): ReactNode {
   const t = output.transform ?? {}
   const row = (label: string, k: 'brightness' | 'contrast' | 'saturation' | 'gamma', min: number, max: number, step: number, def = 1): ReactNode => (
-    <Field label={`${label} ${Math.round((t[k] ?? def) * 100)}%`}><Slider value={t[k] ?? def} min={min} max={max} step={step} onChange={(n) => setT({ [k]: n })} aria-label={label} /></Field>
+    <Field label={`${label} ${Math.round((t[k] ?? def) * 100)}%`}><Slider className="scr-slider"  value={t[k] ?? def} min={min} max={max} step={step} onChange={(n) => setT({ [k]: n })} aria-label={label} /></Field>
   )
   return (
     <div className="scr-form" data-color-tab>
-      {row('Brightness', 'brightness', 0.2, 1.5, 0.05)}
-      {row('Contrast', 'contrast', 0.5, 1.5, 0.05)}
+      {row('Brightness', 'brightness', 0, 2, 0.05)}
+      {row('Contrast', 'contrast', 0, 2, 0.05)}
       {row('Saturation', 'saturation', 0, 2, 0.05)}
-      {row('Gamma', 'gamma', 0.5, 2, 0.05)}
+      {row('Gamma', 'gamma', 0, 2, 0.05)}
       <Field label={`Color temperature ${(t.temperature ?? 0) === 0 ? 'neutral' : (t.temperature ?? 0) > 0 ? 'warmer' : 'cooler'}`}><Slider value={t.temperature ?? 0} min={-1} max={1} step={0.05} onChange={(n) => setT({ temperature: n })} aria-label="Color temperature" /></Field>
-      <div><Button size="sm" variant="ghost" onClick={() => setT({ brightness: undefined, contrast: undefined, saturation: undefined, gamma: undefined, temperature: undefined })}>Reset colour</Button></div>
+      <div><Button size="sm" variant="ghost" onClick={() => setT({ brightness: undefined, contrast: undefined, saturation: undefined, gamma: undefined, temperature: undefined })}>Reset color</Button></div>
       <span className="dsp-help">Applied on the output itself, so SDI and NDI frames carry it too.</span>
     </div>
   )
@@ -319,13 +336,19 @@ function AlphaTab({ output, patch }: { output: Output; patch: (p: Partial<Output
   }
   return (
     <div className="scr-form" data-alpha-tab>
-      <Field label="Alpha Key" hint={mode === 'off' ? 'The picture is sent as it is, with a black background.' : mode === 'fillkey' ? 'Sends the picture (fill) on this port and its shape (key) on the paired port for the video switcher’s keyer. The background is transparent.' : 'The background is transparent so the receiver can lay it over video.'}>
+      {!dl && canAlpha && (
+        <Field inline label="Alpha Key" hint="The background is transparent so the receiver can lay it over video.">
+          <Toggle checked={mode === 'alpha'} onChange={(v) => set(v ? 'alpha' : 'off')} aria-label="Alpha key" data-testid="alpha-toggle" />
+        </Field>
+      )}
+      {(dl || !canAlpha) && <Field label="Alpha Key" hint={mode === 'off' ? 'The picture is sent as it is, with a black background.' : mode === 'fillkey' ? 'Sends the picture (fill) on this port and its shape (key) on the paired port for the video switcher’s keyer. The background is transparent.' : 'The background is transparent so the receiver can lay it over video.'}>
         <SegmentedControl<AlphaMode> aria-label="Alpha key mode" value={mode} onChange={set} options={([
           { value: 'off', label: 'Off' },
           { value: 'fillkey', label: 'Fill + Key', title: canKey ? undefined : 'Needs an SDI port that supports keying' },
           { value: 'alpha', label: 'Alpha', title: canAlpha ? undefined : 'Alpha needs NDI, SDI or a network display' }
         ] as { value: AlphaMode; label: string; title?: string }[]).filter((o) => (o.value === 'fillkey' ? !!dl : o.value === 'alpha' ? canAlpha : true))} />
-      </Field>
+      </Field>}
+      {!dl && !canAlpha && <span className="dsp-help">Alpha needs NDI, SDI or a network display.</span>}
       {dl && mode === 'fillkey' && (
         <>
           <Field label="Key type">
@@ -336,7 +359,7 @@ function AlphaTab({ output, patch }: { output: Output; patch: (p: Partial<Output
           <Field label={`Key strength ${Math.round(((dl.keyLevel ?? 255) / 255) * 100)}%`}><Slider value={dl.keyLevel ?? 255} min={0} max={255} step={1} onChange={(n) => patch({ target: { ...dl, keyLevel: n } })} aria-label="Key strength" /></Field>
         </>
       )}
-      {!dl && <span className="dsp-help">Fill + Key is for SDI ports. NDI and network displays use Alpha.</span>}
+      {!dl && canAlpha && <span className="dsp-help">Fill + Key is for SDI ports. NDI and network displays use Alpha.</span>}
     </div>
   )
 }

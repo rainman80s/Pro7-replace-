@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { IntegrationStatus } from '@shared/integrations'
+import { Icon, type IconName } from '@ui/index'
 import { api } from '../../app/store'
 
 export function StatusLine({ s, okText, offText }: { s?: IntegrationStatus | null; okText?: string; offText?: string }): ReactNode {
@@ -45,8 +46,9 @@ export function useEvent<K extends Parameters<typeof api.on>[0]>(event: K, cb: P
 
 export const fmtLen = (s?: number): string => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '')
 
-export function Logo({ text, color }: { text: string; color: string }): ReactNode {
-  return <div className="ix-logo" style={{ background: color }}>{text}</div>
+/** Connector tile/card icon: always from the app Icon set (never emoji or letters). */
+export function Logo({ icon, color }: { icon: IconName; color: string }): ReactNode {
+  return <div className="ix-logo" style={{ background: color }}><Icon name={icon} size={18} /></div>
 }
 
 export const openUrl = (url: string): void => { window.open(url, '_blank') }

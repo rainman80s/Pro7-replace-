@@ -25,12 +25,7 @@ export function RemoteSettings(): ReactNode {
   const base = s.urls[0] ?? `http://localhost:${s.port}`
   return (
     <div className="ctl-settings col" data-testid="remote-settings">
-      <p className="dim">Open this address on a phone or tablet on the same Wi-Fi, then type the PIN. It lets a helper move slides, clear the screen and start timers.</p>
-      <div className="ctl-bigurl">
-        {s.urls.length ? s.urls.map((u) => <div key={u} className="ctl-mono">{u.replace(/\/$/, '')}/remote</div>) : <div className="ctl-mono">http://localhost:{s.port}/remote</div>}
-        <div className="ctl-pin">PIN <b data-testid="remote-pin">{s.pin}</b></div>
-        <Button size="sm" onClick={() => { if (confirm('Make a new PIN? Phones that use the old one will have to type the new one.')) configure({ newPin: true }) }}>New PIN</Button>
-      </div>
+      <p className="dim">The address, QR code and PIN for phones are in <b>Settings → Phones &amp; screens</b> (or Connectors → Phone remote). This section is for other programs.</p>
       <Field label="ProPresenter-compatible address (for Companion and Stream Deck)" hint="Uses the same port. Needs the PIN unless you choose “Anyone on the network”.">
         <Select value={s.compat} onChange={(e) => configure({ compat: e.target.value as typeof s.compat })}>
           <option value="pin">On — PIN needed</option>

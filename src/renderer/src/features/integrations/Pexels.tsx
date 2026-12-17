@@ -14,7 +14,7 @@ export function PexelsCard(): ReactNode {
   return (
     <div className="ix-card" data-testid="pexels-card">
       <div className="ix-card-head">
-        <Logo text="P" color="#05a081" />
+        <Logo icon="video" color="#05a081" />
         <div className="grow"><div className="ix-title">Pexels — motion backgrounds</div><StatusLine s={st} /></div>
         {st?.connected && <Button size="sm" variant="ghost" onClick={() => void a.run(async () => { await api.invoke('pexels.disconnect'); await load() })}>Disconnect</Button>}
       </div>

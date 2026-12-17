@@ -31,7 +31,7 @@ export function NotionCard(): ReactNode {
   return (
     <div className="ix-card wide" data-testid="notion-card">
       <div className="ix-card-head">
-        <Logo text="N" color="#111" />
+        <Logo icon="note" color="#4a4a4a" />
         <div className="grow">
           <div className="ix-title">Notion — sermons & announcements</div>
           <StatusLine s={st} />

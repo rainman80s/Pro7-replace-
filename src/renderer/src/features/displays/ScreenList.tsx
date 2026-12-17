@@ -14,7 +14,7 @@ const LED_SIZES = [preset('led-wall', 'LED WALL', 'LED wall 1920×880', 'audienc
 const byId = (id: string): CanvasPreset => CANVAS_PRESETS.find((p) => p.id === id)!
 
 const PATTERNS: { id: TestPatternId; name: string }[] = [
-  { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Colour bars' }, { id: 'regions', name: 'Region labels' }, { id: 'pixels', name: 'Pixel grid + size' },
+  { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Color bars' }, { id: 'regions', name: 'Region labels' }, { id: 'pixels', name: 'Pixel grid + size' },
   { id: 'focus', name: 'Focus star' }, { id: 'white', name: 'Full white' }, { id: 'black', name: 'Full black' }
 ]
 

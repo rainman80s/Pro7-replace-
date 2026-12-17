@@ -184,3 +184,6 @@
 .ed-arr-name { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 12px; max-width: 360px; }
 .ed-arr-name .input { width: 100%; min-width: 220px; }
 @media (max-width: 1400px) { .ed-arrange { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 20px; } }
+.ed-pick-wrap { display: flex; gap: 12px; align-items: flex-start; }
+.ed-pick-bins { display: flex; flex-direction: column; gap: 1px; width: 170px; flex: none; padding-right: 8px; border-right: 1px solid var(--divider); }
+.ed-pick-wrap .ed-pick-grid { max-height: 52vh; overflow: auto; }

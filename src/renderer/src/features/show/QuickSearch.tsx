@@ -75,7 +75,7 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }): ReactNode {
     // "Set up Bibles" when the query is a scripture reference and no Bible answered it.
     const ref = mode.kind === 'open' ? parseReferences(q.trim())[0] : undefined
     if (ref && settled === q && !extra.some((r) => r.section === 'Bible')) {
-      all.unshift({ section: 'Bible', id: 'bible-setup', title: `Set up Bibles to show ${formatReference(ref)}`, subtitle: 'No Bible is available yet. Add an offline translation or an API key.', icon: 'bible', actions: [{ label: 'Set up', run: () => { useApp.getState().setView('integrations'); openConnector('bible') } }] })
+      all.unshift({ section: 'Bible', id: 'bible-setup', title: `Set up Bibles to show ${formatReference(ref)}`, subtitle: 'No Bible is available yet. Add an offline translation or an API key.', icon: 'bible', actions: [{ label: 'Set up', run: () => openConnector('bible') }] })
     }
     return all
   }, [q, library, playlists, playlist, mode, locked, extra, settled])

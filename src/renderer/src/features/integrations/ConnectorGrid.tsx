@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Icon, Input } from '@ui/index'
+import { useApp } from '../../app/store'
 import { CATEGORIES, CONNECTORS, type Category, type Connector, type ConnectorState } from './connectors'
 import { Logo } from './common'
 
@@ -9,6 +10,8 @@ let pendingOpen: string | null = null
 /** Open the connectors screen's drawer for one connector (switch to the Connectors view first). */
 export function openConnector(id: string): void {
   pendingOpen = id
+  // From any other screen the grid isn't mounted yet: it picks `pendingOpen` up when it appears.
+  useApp.getState().setView('integrations')
   window.dispatchEvent(new CustomEvent('reach:open-connector', { detail: id }))
 }
 
@@ -52,7 +55,7 @@ export function ConnectorGrid(): ReactNode {
       <div className="ix-cx-grid" data-testid="connectors-grid">
         {list.map((c) => (
           <button key={c.id} type="button" className="ix-cx-tile" onClick={() => setOpen(c.id)} data-testid={`connector-${c.id}`}>
-            <Logo text={c.monogram} color={c.color} />
+            <Logo icon={c.icon} color={c.color} />
             <span className="ix-cx-text"><b>{c.name}</b><span className="ix-help">{c.description}</span></span>
             <span className={`ix-cx-pill ${states[c.id] ?? ''}`}>{states[c.id] ? LABEL[states[c.id]] : '…'}</span>
           </button>

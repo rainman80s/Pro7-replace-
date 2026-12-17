@@ -112,9 +112,9 @@ function CanvasDetail({ canvas, onChange, onDelete, onDuplicate }: { canvas: Can
           <Field label="Width (px)"><NumberInput value={canvas.width} min={16} onCommit={(w) => resize(w, canvas.height)} aria-label="Canvas width" /></Field>
           <Field label="Height (px)"><NumberInput value={canvas.height} min={16} onCommit={(h) => resize(canvas.width, h)} aria-label="Canvas height" /></Field>
           <Field label="Shape"><div className="dsp-readout">{aspectLabel(canvas.width, canvas.height)}</div></Field>
-          <Field label="Colour">
+          <Field label="Color">
             <div className="row" style={{ gap: 4 }}>
-              {COLORS.map((c) => <button key={c} className={`dsp-swatch big ${canvas.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => onChange({ ...canvas, color: c })} aria-label={`Colour ${c}`} />)}
+              {COLORS.map((c) => <button key={c} className={`dsp-swatch big ${canvas.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => onChange({ ...canvas, color: c })} aria-label={`Color ${c}`} />)}
             </div>
           </Field>
           {canvas.kind === 'stage' && (

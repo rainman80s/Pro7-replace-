@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SystemInfo } from '@shared/api'
-import { Button, ErrorBoundary, Field, Icon, Input, Logo, QRCode, SegmentedControl, Toggle, promptText, toast } from '@ui/index'
+import { Button, ErrorBoundary, Field, Logo, SegmentedControl, Toggle, promptText, toast } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { allSettings } from '../../app/registry'
 import { api, useApp } from '../../app/store'
 import { lockForVolunteers } from '../../app/lock'
+import { RemoteAccessPanel } from '../integrations/RemoteAccess'
 import './settings.css'
 
 function Section({ id, title, children, intro }: { id: string; title: string; intro?: ReactNode; children: ReactNode }): ReactNode {
@@ -77,31 +78,9 @@ function GeneralSettings({ info }: { info: SystemInfo | null }): ReactNode {
 }
 
 function RemoteAccess({ info }: { info: SystemInfo | null }): ReactNode {
-  const [pin, setPin] = useState<string>('')
-  const [show, setShow] = useState(false)
-  useEffect(() => { void api.invoke('local.get', { key: 'remotePin' }).then((v) => setPin(typeof v === 'string' ? v : '')).catch(() => {}) }, [])
-  const urls = info?.serverUrls ?? []
-  const main = urls.find((u) => !/localhost|127\.0\.0\.1/.test(u)) ?? urls[0]
   return (
-    <Section id="remote" title="Phones, tablets and other screens" intro="Any phone, tablet, TV or computer on the same Wi-Fi can open this address — as a remote, a stage display, or an extra screen.">
-      <div className="remote">
-        {main ? <QRCode value={main} size={132} /> : <div className="remote-qr-empty"><Icon name="wifi" size={28} /></div>}
-        <div className="col grow" style={{ gap: 12 }}>
-          <Field label="Address">
-            <div className="row">
-              <Input readOnly className="mono grow" value={main ?? 'Starting…'} data-testid="remote-url" onFocus={(e) => e.target.select()} />
-              <Button size="sm" icon="copy" disabled={!main} onClick={() => { void navigator.clipboard?.writeText(main!); toast('Address copied', 'success') }}>Copy</Button>
-            </div>
-          </Field>
-          {urls.length > 1 && <div className="t-meta">Also: {urls.filter((u) => u !== main).join(' · ')}</div>}
-          <Field label="PIN for remote control" hint="Screens only show slides. Controlling the show from a phone needs this PIN.">
-            <div className="row">
-              <Input readOnly className="mono" style={{ width: 130, letterSpacing: '.2em' }} value={pin ? (show ? pin : '••••••') : 'not set yet'} />
-              {pin && <Button size="sm" variant="ghost" icon={show ? 'eyeOff' : 'eye'} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</Button>}
-            </div>
-          </Field>
-        </div>
-      </div>
+    <Section id="remote" title="Phones, tablets and other screens" intro="Any phone, tablet, TV or computer on the same Wi-Fi can open this address — as a remote, a stage display, or an extra screen. Also in Connectors → Phone remote.">
+      <RemoteAccessPanel info={info} />
     </Section>
   )
 }

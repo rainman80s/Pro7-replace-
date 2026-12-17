@@ -14,7 +14,7 @@ export function ObsCard(): ReactNode {
   return (
     <div className="ix-card" data-testid="obs-card">
       <div className="ix-card-head">
-        <Logo text="OBS" color="#302e31" />
+        <Logo icon="video" color="#302e31" />
         <div className="grow"><div className="ix-title">OBS Studio — livestream scenes</div><StatusLine s={st} offText="Not set up on this computer" /></div>
       </div>
       <div className="ix-help">Switch OBS scenes automatically when a slide goes live (add a “Switch OBS scene” action to the slide), or start and stop the stream from a macro. In OBS: <b>Tools → WebSocket Server Settings</b> → enable, copy the password.</div>

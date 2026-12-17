@@ -10,7 +10,7 @@ import { DeckLinkSettings } from './DeckLinkSettings'
 import { defaultDeckLinkMode } from '@shared/decklink'
 
 const PATTERNS: { id: TestPatternId | ''; name: string }[] = [
-  { id: '', name: 'Off (show live content)' }, { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Colour bars' },
+  { id: '', name: 'Off (show live content)' }, { id: 'grid', name: 'Alignment grid' }, { id: 'bars', name: 'Color bars' },
   { id: 'regions', name: 'Region labels' }, { id: 'pixels', name: 'Pixel grid + size' }, { id: 'focus', name: 'Focus star' },
   { id: 'white', name: 'Full white' }, { id: 'black', name: 'Full black' }
 ]
