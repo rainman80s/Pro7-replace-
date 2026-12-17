@@ -7,6 +7,7 @@ import { SlideThumb } from '@shared/render/SlideView'
 import { Button, Empty, Field, Input, Select, toast } from '@ui/index'
 import { defineFeature } from '../../app/feature'
 import { api, readDoc, useApp } from '../../app/store'
+import { openConnector } from '../integrations/ConnectorGrid'
 import { bibleSearchProvider } from './search'
 import './bible.css'
 
@@ -90,7 +91,7 @@ function BibleView(): ReactNode {
       <Empty title="No Bibles yet">
         <div className="col" style={{ alignItems: 'center' }}>
           <span>Download a free translation (BSB, WEB, KJV…) — it’s stored in the workspace and works offline.</span>
-          <Button variant="primary" onClick={() => setView('integrations')}>Set up Bibles</Button>
+          <Button variant="primary" onClick={() => openConnector('bible')}>Set up Bibles</Button>
         </div>
       </Empty>
     )

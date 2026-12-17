@@ -155,7 +155,7 @@
 .scr-chip { border: 1px solid var(--border); background: var(--bg-sunken); color: var(--text-dim); border-radius: 14px; padding: 4px 12px; cursor: pointer; }
 .scr-chip.on { color: var(--text); border-color: var(--accent); }
 .scr-preview { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.scr-frame { position: relative; width: min(100%, 400px); background: #000; border: 1px solid var(--border); border-radius: 4px; box-shadow: var(--shadow-1); overflow: hidden; }
+.scr-frame { position: relative; width: min(100%, 520px); background: #000; border: 1px solid var(--border); border-radius: 4px; box-shadow: var(--shadow-1); overflow: hidden; }
 .scr-pic { overflow: hidden; background: rgba(255,255,255,.07); outline: 1px dashed rgba(255,255,255,.4); outline-offset: -1px; }
 .scr-pic > * { position: absolute; inset: 0; }
 .scr-frame-label { position: absolute; left: 8px; bottom: 6px; font-size: 12px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
@@ -184,3 +184,16 @@
 .scr-arr rect { fill: var(--bg-active); stroke: var(--text-faint); stroke-width: 1.5%; }
 .scr-arr rect.hi { fill: var(--accent); stroke: var(--accent); }
 @media (max-width: 900px) { .scr-window { grid-template-columns: 220px minmax(0, 1fr); } }
+
+/* preview: bars where the picture does not reach the output, destination aspect kept */
+.scr-frame.bars { background: repeating-linear-gradient(135deg, #000 0 6px, #0d0d0d 6px 12px); }
+.scr-pic { background: #000; }
+.dsp-warn.row { display: flex; align-items: center; gap: 10px; }
+.dsp-warn.row .btn { flex: none; }
+.scr-slider { width: 100%; }
+.scr-foot .btn.danger { margin-left: 4px; }
+/* "What to show": one border (the panel's), single-line chips */
+.dsp-sources .dsp-source-card { background: transparent; padding: 0; border-left: 0; gap: 6px; }
+.dsp-sources .dsp-chip { white-space: nowrap; min-width: 0; }
+.dsp-sources .dsp-chip .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsp-sources .dsp-chip { border-left: 3px solid var(--cc); }

@@ -17,6 +17,8 @@ export function CloudCard(): ReactNode {
   useEffect(() => { void api.invoke('cloud.status').then(setSt); void api.invoke('local.get', { key: 'remotePin' }).then((p) => setInfo({ pin: String(p ?? '') })) }, [])
   useEvent('cloud.changed', setSt)
   if (!st) return null
+  const where = st.mode === 'host' ? 'Sharing this workspace' : st.mode === 'replica' ? `Synced with ${st.hostUrl}` : st.provider ? `In ${PROVIDER[st.provider]}` : 'On this computer only'
+  const note = st.message && !where.toLowerCase().includes(st.message.toLowerCase()) && !st.message.toLowerCase().includes(where.toLowerCase()) ? st.message : ''
   const dot = st.health === 'ok' ? 'ok' : st.health === 'offline' || st.health === 'error' ? 'err' : 'warn'
   const move = (how: 'copy' | 'use'): void => void a.run(async () => {
     const [target] = await api.invoke('system.pickFiles', { title: how === 'copy' ? 'Choose a folder in iCloud Drive / Dropbox / Google Drive / OneDrive' : 'Choose an existing Reach workspace folder', directory: true })
@@ -27,12 +29,12 @@ export function CloudCard(): ReactNode {
   return (
     <div className="ix-card wide" data-testid="cloud-card">
       <div className="ix-card-head">
-        <Logo text="☁" color="#3886CE" />
+        <Logo icon="cloud" color="#4b7fb5" />
         <div className="grow">
-          <div className="ix-title">Cloud workspace — every Reach computer, always up to date</div>
+          <div className="ix-title">Cloud workspace</div>
           <span className="ix-status"><span className={`ix-dot ${dot}`} />
-            {st.mode === 'host' ? 'Sharing this workspace' : st.mode === 'replica' ? `Synced with ${st.hostUrl}` : st.provider ? `In ${PROVIDER[st.provider]}` : 'On this computer only'}
-            {st.message && ` · ${st.message}`}{st.lastSync && ` · ${ago(st.lastSync)}`}{st.pending ? ` · ${st.pending} waiting to sync` : ''}
+            {where}
+            {note && ` · ${note}`}{st.lastSync && ` · ${ago(st.lastSync)}`}{st.pending ? ` · ${st.pending} waiting to sync` : ''}
           </span>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setHist(true)}>Version history</Button>
@@ -53,11 +55,12 @@ export function CloudCard(): ReactNode {
           ) : (
             <>
               <div className="ix-row"><Button size="sm" variant="primary" data-testid="cloud-share" onClick={() => void a.run(() => api.invoke('cloud.host', { enabled: true }))}>Share this computer’s workspace</Button><span className="ix-help">Use the main booth computer.</span></div>
-              <div className="ix-row">
-                <Input placeholder="http://192.168.1.20:4780" value={url} onChange={(e) => setUrl(e.target.value)} style={{ flex: 2 }} data-testid="cloud-url" />
+              <div className="ix-help">Or join a workspace another computer is sharing:</div>
+              <Input placeholder="http://192.168.1.20:4780" value={url} onChange={(e) => setUrl(e.target.value)} className="ix-url" data-testid="cloud-url" />
+              <div className="ix-row ix-join">
                 <Input placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} style={{ width: 90 }} data-testid="cloud-pin" />
-                <Button size="sm" disabled={!url || !pin || a.busy} data-testid="cloud-join" onClick={() => void a.run(async () => { if (!confirm('Join this workspace? This computer’s current files are kept in .history and replaced by the shared workspace.')) return; await api.invoke('cloud.join', { url, pin }); toast('Joined — syncing…', 'success') })}>Join</Button>
-                <Button size="sm" variant="ghost" onClick={() => void a.run(async () => setFound(await api.invoke('cloud.discover')))}>Find nearby</Button>
+                <Button size="sm" variant="primary" disabled={!url || !pin || a.busy} data-testid="cloud-join" onClick={() => void a.run(async () => { if (!confirm('Join this workspace? This computer’s current files are kept in .history and replaced by the shared workspace.')) return; await api.invoke('cloud.join', { url, pin }); toast('Joined — syncing…', 'success') })}>Join</Button>
+                <span className="grow" /><Button size="sm" icon="search" onClick={() => void a.run(async () => setFound(await api.invoke('cloud.discover')))}>Find nearby</Button>
               </div>
               {found.map((f) => <div key={f.url} className="ix-row ix-pick" onClick={() => setUrl(f.url)}>{f.name} <span className="ix-mono">{f.url}</span></div>)}
             </>

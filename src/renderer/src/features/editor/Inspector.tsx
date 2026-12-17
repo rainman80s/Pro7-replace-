@@ -5,12 +5,12 @@ import { clearRunOverrides } from '@shared/editor-richtext'
 import { linkedSource } from '@shared/editor-variants'
 import { ROLE_LABELS } from '@shared/themes'
 import { STAGE_TOKENS } from '@shared/editor-stagelayouts'
-import { Button, Select, TextArea } from '@ui/index'
+import { Button, Select, TextArea, toast } from '@ui/index'
 import { useApp } from '../../app/store'
 import { ActionPicker } from '../control/ActionPicker'
 import { uid } from '@shared/editor-util'
 import { Color, FillEditor, MediaChip, Num, Row, Section, Seg, TextInput } from './controls'
-import { activeText, currentSurface, patchElements, updateSlide, useDoc, useEditor, surfaceOf, audienceCanvases } from './store'
+import { activeText, commit, currentSurface, patchElements, updateSlide, useDoc, useEditor, surfaceOf, audienceCanvases } from './store'
 import { alignSelection, distribute, fillRegionSel } from './actions'
 
 const FONTS = ['Reach Sans', 'Perfectly Nineties', 'TAY Birdie', 'Courier Prime', 'Marina Script', 'Inter', 'Helvetica Neue', 'Arial', 'Georgia', 'Times New Roman', 'Futura', 'Avenir Next', 'Gill Sans', 'Montserrat', 'Open Sans', 'Lato', 'Roboto']
@@ -285,11 +285,40 @@ function SlideProps(): ReactNode {
     if (!f) delete n.background
     return n
   }, 'Background')
+  const section = doc.groups.find((g) => g.slideIds.includes(slide.id))
+  /** Copy this slide's background onto other slides (the same canvas variant when editing one). */
+  const applyBg = (ids: ID[] | 'all', label: string): void => commit((d) => {
+    let changed = false
+    const slides = d.slides.map((s) => {
+      if (s.id === slide.id || (ids !== 'all' && !ids.includes(s.id))) return s
+      if (bgTarget === 'variant') {
+        const v = s.variants?.[canvasId!]
+        if (!v) return s
+        const nv = { ...v }
+        if (bg) nv.background = bg
+        else delete nv.background
+        changed = true
+        return { ...s, variants: { ...s.variants, [canvasId!]: nv } }
+      }
+      const n = { ...s, background: bg }
+      if (!bg) delete n.background
+      changed = true
+      return n
+    })
+    return changed ? { ...d, slides } : d
+  }, label)
+  const applied = (n: number, what: string): void => void toast(n ? `Background applied to ${what}` : 'Nothing else to apply to', n ? 'success' : 'info')
   const notesText = notes?.id === slide.id ? notes.text : slide.notes ?? ''
   return (
     <>
       <Section title={bgTarget === 'variant' ? `Background on ${surf.canvas?.name}` : 'Background'}>
         <FillEditor fill={bg} onChange={setBg} />
+        {kindDoc === 'presentation' && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+            <Button size="sm" disabled={doc.slides.length < 2} data-testid="bg-apply-all" onClick={() => { applyBg('all', 'Apply background to all slides'); applied(doc.slides.length - 1, 'all slides') }}>Apply to all slides</Button>
+            <Button size="sm" disabled={!section || section.slideIds.length < 2} title={section ? undefined : 'This slide is not in a section'} data-testid="bg-apply-section" onClick={() => { applyBg(section!.slideIds, 'Apply background to section'); applied(section!.slideIds.length - 1, `${section!.name}`) }}>Apply to this section</Button>
+          </div>
+        )}
         {bgTarget === 'variant' && !bg && <div className="dim">Uses the main design's background.</div>}
         <div className="dim" style={{ marginTop: 4 }}>Tip: looping videos usually go as a background (pick one from the media picker) so they keep playing between slides.</div>
       </Section>

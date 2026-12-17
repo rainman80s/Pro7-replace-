@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import type { MediaItem } from '@shared/model'
 import { ASCII_DEFAULTS, ASCII_PRESETS, CHARSETS, generatedSrc, normalizeAscii, type AsciiParams, type AsciiPattern } from '@shared/ascii'
 import { AsciiBackground } from '@shared/render/AsciiBackground'
-import { Button, Input, Modal, Select, toast } from '@ui/index'
+import { Button, Input, Modal, Select, Slider, toast } from '@ui/index'
 import { api } from '../../app/store'
 
 export const GENERATED_FOLDER = 'Generated'
@@ -28,7 +28,7 @@ export function AsciiStudio({ existing, onClose, onSaved }: { existing?: MediaIt
   const set = (patch: Partial<AsciiParams>): void => setP((q) => ({ ...q, ...patch }))
   const preset = CHARSETS.find((c) => c.chars === p.charset)?.id ?? 'custom'
   const slider = (label: string, k: 'speed' | 'cellSize' | 'density' | 'contrast' | 'vignette', min: number, max: number, step: number): ReactNode => (
-    <label className="field"><span>{label}</span><input type="range" min={min} max={max} step={step} value={p[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} aria-label={label} /></label>
+    <label className="field"><span>{label}</span><Slider min={min} max={max} step={step} value={p[k]} onChange={(n) => set({ [k]: n })} aria-label={label} showValue format={(n) => (step >= 1 ? String(Math.round(n)) : n.toFixed(step < 0.1 ? 2 : 2))} /></label>
   )
   const save = async (): Promise<void> => {
     setBusy(true)
@@ -56,16 +56,16 @@ export function AsciiStudio({ existing, onClose, onSaved }: { existing?: MediaIt
           </label>
           {preset === 'custom' && <label className="field"><span>Custom (dark → bright)</span><Input value={p.charset} onChange={(e) => set({ charset: e.target.value })} /></label>}
           <div className="row" style={{ gap: 12 }}>
-            <label className="field"><span>Dim</span><input type="color" value={p.colors[0]} onChange={(e) => set({ colors: [e.target.value, p.colors[1]] })} aria-label="Dim colour" /></label>
-            <label className="field"><span>Bright</span><input type="color" value={p.colors[1]} onChange={(e) => set({ colors: [p.colors[0], e.target.value] })} aria-label="Bright colour" /></label>
-            <label className="field"><span>Backdrop</span><input type="color" value={p.background} onChange={(e) => set({ background: e.target.value })} aria-label="Backdrop colour" /></label>
+            <label className="field"><span>Dim</span><input type="color" value={p.colors[0]} onChange={(e) => set({ colors: [e.target.value, p.colors[1]] })} aria-label="Dim color" /></label>
+            <label className="field"><span>Bright</span><input type="color" value={p.colors[1]} onChange={(e) => set({ colors: [p.colors[0], e.target.value] })} aria-label="Bright color" /></label>
+            <label className="field"><span>Backdrop</span><input type="color" value={p.background} onChange={(e) => set({ background: e.target.value })} aria-label="Backdrop color" /></label>
           </div>
           {slider('Speed', 'speed', 0.1, 3, 0.05)}
           {slider('Character size', 'cellSize', 8, 60, 1)}
           {slider('Amount', 'density', 0, 1, 0.01)}
           {slider('Contrast', 'contrast', 0.5, 3, 0.05)}
           {slider('Dark edges', 'vignette', 0, 1, 0.01)}
-          <Button size="sm" variant="ghost" onClick={() => setP(ASCII_DEFAULTS)}>Reset</Button>
+          <div><Button size="sm" icon="refresh" onClick={() => setP(ASCII_DEFAULTS)} data-testid="ascii-reset">Reset to defaults</Button></div>
         </div>
       </div>
     </Modal>

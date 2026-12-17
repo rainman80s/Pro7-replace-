@@ -26,7 +26,7 @@ export function FigmaCard(): ReactNode {
   return (
     <div className="ix-card" data-testid="figma-card">
       <div className="ix-card-head">
-        <Logo text="F" color="#a259ff" />
+        <Logo icon="layers" color="#a259ff" />
         <div className="grow"><div className="ix-title">Figma — designed slides</div><StatusLine s={st} /></div>
         {st?.connected && <Button size="sm" variant="ghost" onClick={() => void a.run(async () => { await api.invoke('figma.disconnect'); await load() })}>Disconnect</Button>}
       </div>

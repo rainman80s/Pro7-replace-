@@ -31,7 +31,7 @@ export function BibleCard(): ReactNode {
   return (
     <div className="ix-card" data-testid="bible-card">
       <div className="ix-card-head">
-        <Logo text="B" color="#8a5a2b" />
+        <Logo icon="bible" color="#8a5a2b" />
         <div className="grow">
           <div className="ix-title">Bibles</div>
           <StatusLine s={st} okText="Ready" offText="No Bibles downloaded yet" />

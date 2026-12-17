@@ -34,7 +34,7 @@ export function PcoCard(): ReactNode {
   return (
     <div className="ix-card wide" data-testid="pco-card">
       <div className="ix-card-head">
-        <Logo text="PC" color="#2266CC" />
+        <Logo icon="calendar" color="#3d8f4f" />
         <div className="grow">
           <div className="ix-title">Planning Center Services</div>
           <StatusLine s={st} />
