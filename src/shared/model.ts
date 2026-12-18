@@ -631,25 +631,25 @@ export function pickArrangement(p: Pick<Presentation, 'arrangements' | 'activeAr
   return byId(arrangementId) ?? named ?? byId(p.activeArrangementId)
 }
 
-/** Slides in playback order for an arrangement (or document order if none). */
+/** Slides in playback order for an arrangement (or document order if none). Disabled slides stay in the list (shown dimmed); stepIndex skips them. */
 export function orderedSlides(p: Presentation, arrangementId?: ID, defaultName?: string): Slide[] {
   const arr = pickArrangement(p, arrangementId, defaultName)
   const byId = new Map(p.slides.map((s) => [s.id, s]))
-  if (!arr) return p.slides.filter((s) => s.enabled !== false)
+  if (!arr) return [...p.slides]
   const out: Slide[] = []
   for (const gid of arr.groupIds) {
     const g = p.groups.find((x) => x.id === gid)
     if (!g) continue
     for (const sid of g.slideIds) {
       const s = byId.get(sid)
-      if (s && s.enabled !== false) out.push(s)
+      if (s) out.push(s)
     }
   }
   return out
 }
 
 /** Next index from `from` in `dir` whose slide plays in the service, or -1 if none. Index space is the full ordered list. */
-export function stepIndex(slides: Pick<Slide, 'service'>[], from: number, dir: 1 | -1, filter: ServiceFilter | undefined): number {
+export function stepIndex(slides: Pick<Slide, 'service' | 'enabled'>[], from: number, dir: 1 | -1, filter: ServiceFilter | undefined): number {
   for (let i = from + dir; i >= 0 && i < slides.length; i += dir) if (slideInService(slides[i], filter)) return i
   return -1
 }

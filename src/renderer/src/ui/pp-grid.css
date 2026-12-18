@@ -34,10 +34,10 @@
 .app .slide-note { position: absolute; top: 4px; right: 5px; color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); }
 
 /* States. Live = orange outline (ProPresenter); no lift, ring or badge. */
-.app .slide.live { box-shadow: 0 0 0 3px var(--live); background: var(--live); animation: none; }
+.app .slide.live { box-shadow: 0 0 0 3px var(--live); animation: none; }
 .app .slide.next { box-shadow: none; }
 .app .slide.next:hover { box-shadow: 0 0 0 1px #7a7a7a; }
-.app .slide.disabled .slide-frame { opacity: .35; }
+.app .slide.disabled .slide-frame { filter: brightness(.35); }
 .app .slide.disabled .slide-label { opacity: .6; }
 .app .slide.off-service { opacity: .4; filter: grayscale(.7); }
 .app .slide.over { outline: 3px solid #1a7cff; outline-offset: 0; }

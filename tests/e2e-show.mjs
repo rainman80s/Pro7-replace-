@@ -261,9 +261,15 @@ try {
   if (withBg.length !== 1 || withBg[0].background.fit !== 'cover') throw new Error('expected exactly one slide with a media background')
 
   step('drop media on a group label → every slide in the group')
-  await win.locator(tid('group-head')).first().waitFor()
   const pre = await getPres()
-  await win.locator(tid('bin-item')).first().dragTo(win.locator(tid('group-head')).first())
+  // Section rows only show while dragging media, so drag by hand: pick up, wait for the row, drop on it.
+  await win.locator(tid('bin-item')).first().hover()
+  await win.mouse.down()
+  const src = await win.locator(tid('bin-item')).first().boundingBox()
+  await win.mouse.move(src.x + src.width / 2 + 20, src.y + src.height / 2 - 20, { steps: 4 })
+  await win.locator(tid('group-head')).first().waitFor()
+  await win.locator(tid('group-head')).first().hover()
+  await win.mouse.up()
   const g0 = pre.groups[0]
   await win.waitForFunction(async ([id, ids]) => { const p = await window.reachBridge.invoke('library.get', { id }); return ids.every((i) => p.slides.find((s) => s.id === i)?.background?.type === 'media') }, [agId, g0.slideIds], { timeout: 8000 })
 

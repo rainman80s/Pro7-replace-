@@ -31,6 +31,16 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
   const [macros] = useRpc('macros.list', 'macros')
   const looks = useApp((s) => s.workspace?.looks) ?? []
   const [over, setOver] = useState<string | null>(null)
+  // Section rows only appear while media is being dragged in (they're drop targets); otherwise the grid is clean, like ProPresenter.
+  const [dragging, setDragging] = useState(false)
+  useEffect(() => {
+    const start = (e: DragEvent): void => { if (e.dataTransfer?.types.includes(MEDIA_MIME)) setDragging(true) }
+    const end = (): void => setDragging(false)
+    document.addEventListener('dragstart', start)
+    document.addEventListener('dragend', end)
+    document.addEventListener('drop', end)
+    return () => { document.removeEventListener('dragstart', start); document.removeEventListener('dragend', end); document.removeEventListener('drop', end) }
+  }, [])
   const [dialog, setDialog] = useState<{ kind: 'actions' | 'background'; slideId: string } | null>(null)
 
   const item: PlaylistItem | undefined = playlist?.items.find((x) => x.id === selectedItemId)
@@ -173,7 +183,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
           const setService = (tag: ServiceTag): void => void editSlides(presentation.id, [s.id], (x) => ({ ...x, service: tag === 'both' ? undefined : tag }), tag === 'both' ? 'Slide plays in both services' : `Slide only plays in the ${tag} service`)
           return (
             <Fragment key={`${s.id}-${i}`}>
-            {startsGroup && g && (
+            {startsGroup && g && dragging && (
               <div className={`slide-group-head drop ${over === `g:${g.id}:${i}` ? 'over' : ''}`} data-testid="group-head" style={{ ['--group' as string]: g.color ?? 'var(--border-strong)' }}
                 {...dz(`g:${g.id}:${i}`, g.slideIds, `every slide in ${g.name}`)}>
                 <span className="slide-group-dot" /><span className="truncate">{g.name}</span><span className="faint">{g.slideIds.length}</span>
