@@ -5,6 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
 import type { ID, MediaRef, Rect, SlideElement, TextElement } from '@shared/model'
+import { regionForSlide } from '@shared/model'
 import { SlideView, StillMedia, type Tokens } from '@shared/render/SlideView'
 import { RegionGuide } from '@shared/render/LiveCanvas'
 import {
@@ -262,7 +263,8 @@ export function Stage({ zoom, setZoom }: { zoom: number | 'fit'; setZoom: (z: nu
   if (surf.inherited && surf.canvas) {
     const themed = resolveSlideWithCanvasTheme(surf.slide, doc.size, surf.canvas, themeList())
     const src = themed ?? { elements: surf.slide.elements, background: surf.slide.background, size: doc.size }
-    const f = fitRect(src.size, { x: 0, y: 0, w: size.width, h: size.height })
+    const into = regionForSlide(src.size, surf.canvas) ?? { x: 0, y: 0, w: size.width, h: size.height }
+    const f = fitRect(src.size, into)
     inheritedView = (
       <div style={{ position: 'absolute', left: f.x, top: f.y, width: src.size.width, height: src.size.height, transform: `scale(${f.kx})`, transformOrigin: '0 0' }}>
         <SlideView elements={src.elements} background={src.background} size={src.size} tokens={tokens} />
@@ -338,11 +340,14 @@ function InheritedBanner(): ReactNode {
   const workspace = useApp((s) => s.workspace)
   const canvas = workspace?.canvases.find((c) => c.id === canvasId)
   const [region, setRegion] = useState('')
+  const docSize = useEditor((s) => s.history?.present?.size)
   if (!canvas) return null
+  const rect = docSize ? regionForSlide(docSize, canvas) : undefined
+  const into = rect ? canvas.regions.find((r) => r.rect === rect) : undefined
   return (
     <div className="ed-inherit ed-overlay-ui" data-testid="inherited-banner" onPointerDown={(e) => e.stopPropagation()}>
       <div className="ed-inherit-title">Using the main design (scaled)</div>
-      <div className="dim">{canvas.name} shows the main slide fitted to {canvas.width}×{canvas.height}. Give this slide its own layout for this screen:</div>
+      <div className="dim">{canvas.name} shows the main slide fitted {into ? <>onto <strong>{into.name}</strong></> : <>to {canvas.width}×{canvas.height}</>}. Give this slide its own layout for this screen:</div>
       <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
         <Button variant="primary" data-testid="customize" onClick={() => customizeVariant({ type: 'fit' })}>Customize for {canvas.name}</Button>
         {canvas.regions.length > 0 && (

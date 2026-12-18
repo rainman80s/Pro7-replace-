@@ -660,16 +660,18 @@ export function groupOfSlide(p: Presentation, slideId: ID): SlideGroup | undefin
 
 /** Elements + background to draw for a slide on a given canvas. */
 /**
- * A slide built for one screen of a multi-screen canvas lands on that screen: when the slide's shape
- * matches a region's shape (and not the whole canvas), it fills that region instead of being centred
- * across the seam. E.g. a 1920×880 song on a 1920×1200 "top + bottom LED" canvas goes on the top LED.
+ * Where a slide goes on a multi-screen canvas (e.g. "Front LED": top LED 1920×880 over bottom LED 1920×320).
+ * - Built for the whole canvas (same shape): spans every screen.
+ * - Built exactly for one screen (same pixel size as a region): fills that screen.
+ * - Anything else (1920×1080 songs, a 2304×384 banner…): goes on the first screen (the top), fitted,
+ *   like ProPresenter sending a presentation to the main LED wall. Never centred across the seam.
  */
 export function regionForSlide(size: Size, canvas: Pick<Canvas, 'width' | 'height' | 'regions'>): Rect | undefined {
-  if (!canvas.regions?.length || !size.width || !size.height) return undefined
+  const regions = (canvas.regions ?? []).filter((r) => r.rect.w > 0 && r.rect.h > 0)
+  if (!regions.length || !size.width || !size.height) return undefined
   const ar = size.width / size.height
-  const close = (a: number, b: number): boolean => Math.abs(a - b) / b < 0.01
-  if (close(ar, canvas.width / canvas.height)) return undefined
-  return canvas.regions.find((r) => r.rect.w > 0 && r.rect.h > 0 && close(ar, r.rect.w / r.rect.h))?.rect
+  if (Math.abs(ar - canvas.width / canvas.height) / (canvas.width / canvas.height) < 0.01) return undefined
+  return (regions.find((r) => r.rect.w === size.width && r.rect.h === size.height) ?? regions[0]).rect
 }
 
 export function resolveSlideForCanvas(
