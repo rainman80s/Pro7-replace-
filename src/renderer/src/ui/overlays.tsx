@@ -143,6 +143,8 @@ export type MenuItem =
   | { type?: 'item'; label: ReactNode; icon?: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean; shortcut?: string; checked?: boolean; testId?: string }
   | { type: 'separator' }
   | { type: 'heading'; label: ReactNode }
+  /** Opens a second menu to the side (hover, click or →). */
+  | { type: 'submenu'; label: ReactNode; icon?: IconName; items: MenuItems; disabled?: boolean; testId?: string }
 /** `false`/`null`/`undefined` entries are skipped so you can write `locked ? null : {...}`. */
 export type MenuItems = (MenuItem | false | null | undefined)[]
 
@@ -200,6 +202,51 @@ function MenuHost(): ReactNode {
   return menu ? <MenuPopup key={`${menu.x},${menu.y}`} menu={menu} /> : null
 }
 
+type PlainItem = Extract<MenuItem, { onSelect: () => void }>
+function MenuRow({ it, onHover }: { it: PlainItem; onHover?: () => void }): ReactNode {
+  return (
+    <button type="button" role="menuitem" className={`menu-item ${it.danger ? 'danger' : ''}`} disabled={it.disabled} data-testid={it.testId}
+      onMouseEnter={onHover} onClick={() => { closeMenu(); it.onSelect() }}>
+      {it.checked !== undefined ? <Icon name="check" size={14} style={{ opacity: it.checked ? 1 : 0 }} /> : it.icon ? <Icon name={it.icon} size={14} /> : null}
+      <span className="menu-label">{it.label}</span>
+      {it.shortcut && <kbd className="kbd">{it.shortcut}</kbd>}
+    </button>
+  )
+}
+
+/** The side menu a `submenu` item opens. It lives inside the parent menu's element, so clicks in it don't close the menu. */
+function SubMenu({ items, at, onBack, focus }: { items: MenuItem[]; at: DOMRect; onBack: () => void; focus: boolean }): ReactNode {
+  const ref = useRef<HTMLDivElement>(null)
+  const [style, setStyle] = useState<CSSProperties>({ left: at.right - 4, top: at.top - 5, visibility: 'hidden' })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const z = uiZoom()
+    const vw = window.innerWidth / z, vh = window.innerHeight / z
+    let left = at.right - 4
+    if (left + el.offsetWidth > vw - 8) left = Math.max(8, at.left - el.offsetWidth + 4)
+    const top = Math.max(8, Math.min(at.top - 5, vh - el.offsetHeight - 8))
+    setStyle({ left, top, ['--menu-origin' as string]: left < at.left ? '100% 0' : '0 0' })
+    if (focus) el.querySelector<HTMLElement>('.menu-item:not(:disabled)')?.focus({ preventScroll: true })
+  }, [at, focus])
+  return (
+    <div ref={ref} className="menu menu-sub" role="menu" style={style}
+      onKeyDown={(e) => {
+        const list = [...(ref.current?.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)') ?? [])]
+        const i = list.indexOf(document.activeElement as HTMLElement)
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus() }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); onBack() }
+      }}>
+      {items.map((it, i) =>
+        it.type === 'separator' ? <div key={i} className="menu-sep" role="separator" />
+        : it.type === 'heading' ? <div key={i} className="menu-heading">{it.label}</div>
+        : it.type === 'submenu' ? null
+        : <MenuRow key={i} it={it} />
+      )}
+    </div>
+  )
+}
+
 function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
   const [style, setStyle] = useState<CSSProperties>({ left: menu.x, top: menu.y, visibility: 'hidden', minWidth: menu.minWidth })
@@ -229,8 +276,16 @@ function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
     window.addEventListener('resize', closeMenu)
     return () => { window.removeEventListener('mousedown', away, true); window.removeEventListener('blur', closeMenu); window.removeEventListener('resize', closeMenu) }
   }, [])
+  const [sub, setSub] = useState<{ index: number; btn: number; items: MenuItem[]; at: DOMRect; focus: boolean } | null>(null)
+  const openSub = (index: number, el: HTMLElement, focus = false): void => {
+    const it = menu.items[index]
+    if (it.type !== 'submenu') return
+    const z = uiZoom(), b = el.getBoundingClientRect()
+    const btn = [...(ref.current?.querySelectorAll<HTMLElement>(':scope > .menu-item') ?? [])].indexOf(el)
+    setSub({ index, btn, items: clean(it.items), at: new DOMRect(b.x / z, b.y / z, b.width / z, b.height / z), focus })
+  }
   const move = (dir: 1 | -1): void => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)') ?? [])]
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>(':scope > .menu-item:not(:disabled)') ?? [])]
     const i = items.indexOf(document.activeElement as HTMLElement)
     items[(i + dir + items.length) % items.length]?.focus()
   }
@@ -245,15 +300,17 @@ function MenuPopup({ menu }: { menu: OpenMenu }): ReactNode {
       {menu.items.map((it, i) =>
         it.type === 'separator' ? <div key={i} className="menu-sep" role="separator" />
         : it.type === 'heading' ? <div key={i} className="menu-heading">{it.label}</div>
-        : (
-          <button key={i} type="button" role="menuitem" className={`menu-item ${it.danger ? 'danger' : ''}`} disabled={it.disabled} data-testid={it.testId}
-            onClick={() => { closeMenu(); it.onSelect() }}>
-            {it.checked !== undefined ? <Icon name="check" size={14} style={{ opacity: it.checked ? 1 : 0 }} /> : it.icon ? <Icon name={it.icon} size={14} /> : null}
+        : it.type === 'submenu' ? (
+          <button key={i} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub?.index === i} className={`menu-item has-sub ${sub?.index === i ? 'open' : ''}`} disabled={it.disabled} data-testid={it.testId}
+            onMouseEnter={(e) => openSub(i, e.currentTarget)} onClick={(e) => openSub(i, e.currentTarget)}
+            onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); openSub(i, e.currentTarget, true) } }}>
+            {it.icon ? <Icon name={it.icon} size={14} /> : null}
             <span className="menu-label">{it.label}</span>
-            {it.shortcut && <kbd className="kbd">{it.shortcut}</kbd>}
+            <Icon name="chevronRight" size={13} className="menu-sub-arrow" />
           </button>
-        )
+        ) : <MenuRow key={i} it={it} onHover={() => setSub(null)} />
       )}
+      {sub && <SubMenu key={sub.index} items={sub.items} at={sub.at} focus={sub.focus} onBack={() => { const el = ref.current?.querySelectorAll<HTMLElement>(':scope > .menu-item')[sub.btn]; setSub(null); el?.focus() }} />}
     </div>,
     document.body
   )

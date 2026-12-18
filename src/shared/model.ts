@@ -613,8 +613,9 @@ export const DEFAULT_ARRANGEMENT_NAME = 'Reach'
 /** Default lyric font size as a fraction of slide height: two ~40-char lines fit the lyric box without wrapping. */
 export const DEFAULT_LYRIC_FONT_RATIO = 0.06
 
-/** True if the slide should play in the given service (untagged slides play in every service). */
-export function slideInService(slide: Pick<Slide, 'service'>, filter: ServiceFilter | undefined): boolean {
+/** True if the slide should play in the given service (untagged slides play in every service). Disabled slides never do. */
+export function slideInService(slide: Pick<Slide, 'service' | 'enabled'>, filter: ServiceFilter | undefined): boolean {
+  if (slide.enabled === false) return false
   if (!filter || filter === 'all') return true
   const t = slide.service
   return !t || t === 'both' || t === filter

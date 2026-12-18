@@ -1,0 +1,63 @@
+/*
+ * ProPresenter look for the slide grid and menus, matched to screenshots of ProPresenter 7:
+ * flat grey tile frames, a lighter label bar with the slide number left and the label right
+ * (in its label colour when it has one), white action glyphs over the top-left of the
+ * thumbnail, an orange outline for the live slide, and macOS-style translucent menus.
+ * Loaded after motion.css so it wins.
+ */
+
+/* ── grid ── */
+.app .slides { gap: 12px; padding: 12px 16px 20px; background: #232323; }
+.app .slide {
+  border-radius: 2px; padding: 2px; background: #555; box-shadow: none;
+  transition: none; animation: none;
+}
+.app .slide:hover { transform: none; box-shadow: 0 0 0 1px #7a7a7a; }
+.app .slide:active { transform: none; }
+.app .slide-frame { border-radius: 0; }
+
+/* Label bar: number left, label right. A group colour fills the bar, like ProPresenter. */
+.app .slide-label {
+  height: 20px; padding: 0 0 0 5px; margin-top: 2px; gap: 6px; border: 0; border-radius: 0;
+  background: #676767; font: 400 12px/20px var(--font-ui); color: #fff;
+}
+.app .slide.has-group .slide-label { background: var(--group); }
+.app .slide-num { font: 700 13px/20px var(--font-ui); color: #fff; min-width: 0; flex: none; }
+.app .slide-group { flex: 1; text-align: right; color: #fff; opacity: 1; padding-right: 5px; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); }
+.app .slide-group:not(.first) { opacity: 1; }
+.app .slide-group.chip { flex: 0 1 auto; margin-left: auto; padding: 0 4px; background: var(--label); text-shadow: none; }
+.app .slide-auto { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #fff; }
+
+/* Action glyphs over the top-left of the thumbnail. */
+.app .slide-icons { position: absolute; top: 4px; left: 5px; display: flex; align-items: center; gap: 3px; color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); pointer-events: auto; }
+.app .slide-macro { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 3px; font: 800 10px/1 var(--font-ui); color: #fff; }
+.app .slide-note { position: absolute; top: 4px; right: 5px; color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); }
+
+/* States. Live = orange outline (ProPresenter); no lift, ring or badge. */
+.app .slide.live { box-shadow: 0 0 0 3px var(--live); background: var(--live); animation: none; }
+.app .slide.next { box-shadow: none; }
+.app .slide.next:hover { box-shadow: 0 0 0 1px #7a7a7a; }
+.app .slide.disabled .slide-frame { opacity: .35; }
+.app .slide.disabled .slide-label { opacity: .6; }
+.app .slide.off-service { opacity: .4; filter: grayscale(.7); }
+.app .slide.over { outline: 3px solid #1a7cff; outline-offset: 0; }
+.app .slide:focus-visible { outline: 3px solid #1a7cff; outline-offset: 0; }
+
+/* Group names between rows stay small and quiet. */
+.app .slide-group-head { margin: 2px 0 -4px; padding: 0 1px; font: 600 11px/16px var(--font-ui); color: #bdbdbd; background: none; }
+.app .slide-group-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+/* ── menus (macOS / ProPresenter) ── */
+.app .menu {
+  min-width: 220px; padding: 5px; border-radius: 9px;
+  background: rgba(42, 42, 46, .82); backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, .13); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .8), 0 12px 32px rgba(0, 0, 0, .5);
+}
+.app .menu-item { min-height: 22px; padding: 2px 10px; gap: 7px; border-radius: 5px; font: 400 13px/18px var(--font-ui); color: #f2f2f2; }
+.app .menu-item:hover, .app .menu-item:focus-visible, .app .menu-item.open { background: #2a63d6; color: #fff; }
+.app .menu-item:disabled { color: rgba(255, 255, 255, .3); background: none; }
+.app .menu-item .icon { opacity: .95; }
+.app .menu-sub-arrow { margin-left: 12px; opacity: .8; }
+.app .menu-sep { height: 1px; margin: 5px 10px; background: rgba(255, 255, 255, .14); }
+.app .menu-heading { padding: 5px 10px 3px; font: 600 11px/1 var(--font-ui); letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, .45); }
+.app .menu-sub { position: fixed; z-index: 301; }
