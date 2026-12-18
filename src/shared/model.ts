@@ -658,6 +658,19 @@ export function groupOfSlide(p: Presentation, slideId: ID): SlideGroup | undefin
 }
 
 /** Elements + background to draw for a slide on a given canvas. */
+/**
+ * A slide built for one screen of a multi-screen canvas lands on that screen: when the slide's shape
+ * matches a region's shape (and not the whole canvas), it fills that region instead of being centred
+ * across the seam. E.g. a 1920×880 song on a 1920×1200 "top + bottom LED" canvas goes on the top LED.
+ */
+export function regionForSlide(size: Size, canvas: Pick<Canvas, 'width' | 'height' | 'regions'>): Rect | undefined {
+  if (!canvas.regions?.length || !size.width || !size.height) return undefined
+  const ar = size.width / size.height
+  const close = (a: number, b: number): boolean => Math.abs(a - b) / b < 0.01
+  if (close(ar, canvas.width / canvas.height)) return undefined
+  return canvas.regions.find((r) => r.rect.w > 0 && r.rect.h > 0 && close(ar, r.rect.w / r.rect.h))?.rect
+}
+
 export function resolveSlideForCanvas(
   slide: Slide,
   size: Size,

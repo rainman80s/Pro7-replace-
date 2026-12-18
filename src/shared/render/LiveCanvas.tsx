@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Canvas, LayerId, LiveMedia, LiveSlide, LiveState, Rect, Region, Slide, StageLayout, TimerState, Transition, WorkspaceConfig } from '../model'
-import { resolveSlideForCanvas, slideText } from '../model'
+import { resolveSlideForCanvas, regionForSlide, slideText } from '../model'
 import type { Theme } from '../model'
 import { resolveSlideWithCanvasTheme } from '../themes'
 import { mediaUrl } from '../media'
@@ -219,11 +219,15 @@ function TransitionStack({ id, transition, children }: { id: string; transition?
 
 const SlideLayer = memo(function SlideLayer({ ls, canvas, tokens, theme }: { ls: LiveSlide; canvas: Canvas; tokens: Tokens; theme?: Theme | null }): ReactNode {
   const r = (theme && resolveSlideWithCanvasTheme(ls.slide, ls.size, canvas, [theme])) || resolveSlideForCanvas(ls.slide, ls.size, canvas)
-  return (
+  const fit = (
     <Fit size={r.size}>
       <SlideView elements={r.elements} background={r.background} size={r.size} tokens={tokens} build={ls.build} />
     </Fit>
   )
+  const region = regionForSlide(r.size, canvas)
+  if (!region) return fit
+  const pct = (v: number, of: number): string => `${(v / of) * 100}%`
+  return <div style={{ position: 'absolute', left: pct(region.x, canvas.width), top: pct(region.y, canvas.height), width: pct(region.w, canvas.width), height: pct(region.h, canvas.height) }}>{fit}</div>
 }, (a, b) => a.ls === b.ls && a.canvas === b.canvas && a.theme === b.theme && (a.tokens === b.tokens || !hasDynamic(a.ls.slide) || JSON.stringify(a.tokens) === JSON.stringify(b.tokens)))
 
 const hasDynamic = (s: Slide): boolean => s.elements.some((e) => e.type === 'text' && e.dynamic) || Object.values(s.variants ?? {}).some((v) => v.elements.some((e) => e.type === 'text' && e.dynamic))
