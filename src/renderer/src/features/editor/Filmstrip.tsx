@@ -80,7 +80,8 @@ export function Filmstrip(): ReactNode {
 function FilmThumb({ doc, slide, canvas, stage }: { doc: Presentation; slide: Slide; canvas?: { id: string; width: number; height: number; regions: { id: string; name: string; rect: { x: number; y: number; w: number; h: number } }[] }; stage: boolean }): ReactNode {
   if (canvas && slide.variants?.[canvas.id]) {
     const r = resolveSlideForCanvas(slide, doc.size, canvas)
-    return <div className="ed-film-thumb tall"><SlideThumb elements={r.elements} background={r.background} size={r.size}>{canvas.regions.map((g) => <RegionGuide key={g.id} region={g} />)}</SlideThumb></div>
+    // Tall canvases (a stacked wall) get a fixed-height box; wide ones (an LED with a strip) fill the width like any slide.
+    return <div className={`ed-film-thumb ${r.size.height > r.size.width ? 'tall' : ''}`}><SlideThumb elements={r.elements} background={r.background} size={r.size}>{canvas.regions.map((g) => <RegionGuide key={g.id} region={g} />)}</SlideThumb></div>
   }
   return <div className="ed-film-thumb"><SlideThumb elements={slide.elements} background={slide.background} size={doc.size} tokens={stage ? sampleTokens() : undefined} /></div>
 }

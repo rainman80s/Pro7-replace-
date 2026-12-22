@@ -13,7 +13,8 @@ import {
   fitRect, type Guide, type Handle
 } from '@shared/editor-geometry'
 import { sampleTokens } from '@shared/editor-stagelayouts'
-import { resolveSlideWithCanvasTheme } from '@shared/themes'
+import { mediaRegionFor, resolveSlideWithCanvasTheme } from '@shared/themes'
+import { applyActiveLook } from '@shared/looks'
 import { Button, Select } from '@ui/index'
 import { useApp } from '../../app/store'
 import { TextEditor } from './RichText'
@@ -261,7 +262,8 @@ export function Stage({ zoom, setZoom }: { zoom: number | 'fit'; setZoom: (z: nu
   // Inherited (canvas tab with no own design): show the main design scaled into the canvas.
   let inheritedView: ReactNode = null
   if (surf.inherited && surf.canvas) {
-    const themed = resolveSlideWithCanvasTheme(surf.slide, doc.size, surf.canvas, themeList())
+    // Same as the room sees it: the active look may pick a theme for this screen.
+    const themed = resolveSlideWithCanvasTheme(surf.slide, doc.size, applyActiveLook(surf.canvas, workspace), themeList())
     const src = themed ?? { elements: surf.slide.elements, background: surf.slide.background, size: doc.size }
     const into = regionForSlide(src.size, surf.canvas) ?? { x: 0, y: 0, w: size.width, h: size.height }
     const f = fitRect(src.size, into)
@@ -281,6 +283,14 @@ export function Stage({ zoom, setZoom }: { zoom: number | 'fit'; setZoom: (z: nu
             {inheritedView ?? <SlideView elements={visible} background={surf.background} size={size} tokens={tokens} opaque />}
             {editing && <TextEditor key={editing.id} el={editing} onChange={(p) => setElementText(editing.id, p)} />}
           </StillMedia>
+          {surf.canvas && (() => {
+            const m = mediaRegionFor(surf.slide, applyActiveLook(surf.canvas, workspace), themeList())
+            return m && (
+              <div className="ed-media-region" style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h }} data-testid="media-region-hint">
+                <span style={{ fontSize: Math.max(18, Math.min(40, m.rect.h * 0.05)) }}>Background media plays here</span>
+              </div>
+            )
+          })()}
           {surf.canvas?.regions.map((r) => <RegionGuide key={r.id} region={r} />)}
           {editable && (
             <svg className="ed-overlay" width={size.width} height={size.height} viewBox={`0 0 ${size.width} ${size.height}`}>

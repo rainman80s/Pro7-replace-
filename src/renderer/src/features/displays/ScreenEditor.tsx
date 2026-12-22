@@ -7,6 +7,7 @@ import { colorFilterCss, normalizePlacement, placementCss } from '@shared/placem
 import { OutputSurface } from '@shared/render/LiveCanvas'
 import { Button, ColorInput, Field, Input, NumberInput, SegmentedControl, Select, Slider, Tabs, Toggle, confirm } from '@ui/index'
 import { api, useApp } from '../../app/store'
+import { resizeScreen } from '@shared/arrange'
 import { CornerPin } from './Inspector'
 import { OutputMenu, type Choice } from './OutputMenu'
 import { newLocalId, removeOutput, saveCanvases, saveOutput, useCanvases, useDisplays } from './state'
@@ -82,7 +83,8 @@ export function ScreenEditor({ sel }: { sel: Sel }): ReactNode {
 
   const updateCanvas = (next: Canvas): void => void saveCanvases(canvases.map((c) => (c.id === next.id ? next : c)))
   const setSize = (w: number, hh: number): void => {
-    if (region) updateCanvas({ ...canvas, regions: canvas.regions.map((r) => (r.id === region.id ? { ...r, rect: { ...r.rect, w, h: hh } } : r)) })
+    // Screens below / beside move along so a taller strip never covers its neighbour.
+    if (region) void api.invoke('displays.arrange', { canvasId: canvas.id, regions: resizeScreen(canvas.regions, region.id, { width: w, height: hh }).regions })
     else updateCanvas({ ...canvas, width: w, height: hh })
   }
   const label = output ? targetLabel(output, displays, receivers, ports) : 'Not connected'

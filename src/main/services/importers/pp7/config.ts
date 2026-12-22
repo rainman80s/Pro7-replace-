@@ -225,7 +225,7 @@ function tidyName(name: string): string {
 /**
  * Two single-output audience screens of the same width on the SAME DeckLink card, each shorter than a full 16:9 frame (e.g. LED WALL 1920×880 on port 1 and
  * LED LYRICS 1920×320 on port 3 of a Duo 2) are almost always one physical LED wall split across two feeds.
- * Suggest one stacked canvas with Top/Bottom regions, so slides can be designed across the whole wall.
+ * Suggest one stacked canvas with a region per screen (the shorter strip on top), so slides can be designed across the whole wall.
  */
 export function suggestStackedCanvases(list: SuggestedCanvas[]): SuggestedCanvas[] {
   const singles = list
@@ -240,17 +240,19 @@ export function suggestStackedCanvases(list: SuggestedCanvas[]): SuggestedCanvas
     if (!b) continue
     used.add(a.order)
     used.add(b.order)
-    // Top = the lower port number (the main wall), else the taller one, else import order.
-    const [top, bottom] = [a, b].sort((x, y) => (x.dl.port ?? 99) - (y.dl.port ?? 99) || y.c.height - x.c.height || x.order - y.order)
-    const name = `${tidyName(top.c.name)} (stacked)`
+    // The main wall = the lower port number, else the taller one. ProPresenter doesn't record which screen hangs
+    // above which; the lyric strip usually sits on top of the wall (it does at Reach). Fix it in Displays → Arrangement.
+    const [wall, strip] = [a, b].sort((x, y) => (x.dl.port ?? 99) - (y.dl.port ?? 99) || y.c.height - x.c.height || x.order - y.order)
+    const [top, bottom] = strip.c.height < wall.c.height ? [strip, wall] : [wall, strip]
+    const name = `${tidyName(wall.c.name)} (stacked)`
     out.push({
       name, kind: 'audience', width: top.c.width, height: top.c.height + bottom.c.height,
       regions: [
-        { name: 'Top', rect: { x: 0, y: 0, w: top.c.width, h: top.c.height } },
-        { name: 'Bottom', rect: { x: 0, y: top.c.height, w: bottom.c.width, h: bottom.c.height } }
+        { name: tidyName(top.c.name), rect: { x: 0, y: 0, w: top.c.width, h: top.c.height } },
+        { name: tidyName(bottom.c.name), rect: { x: 0, y: top.c.height, w: bottom.c.width, h: bottom.c.height } }
       ],
-      from: `${top.c.from}+${bottom.c.from}`, devices: [...top.c.devices, ...bottom.c.devices], recommended: true,
-      note: `“${top.c.name}” and “${bottom.c.name}” go out of the same SDI card — design across both as one wall`
+      from: `${wall.c.from}+${strip.c.from}`, devices: [...top.c.devices, ...bottom.c.devices], recommended: true,
+      note: `“${wall.c.name}” and “${strip.c.name}” go out of the same SDI card — design across both as one wall (${tidyName(top.c.name)} on top; drag to change)`
     })
   }
   return out

@@ -206,3 +206,17 @@
 .dsp-sources .dsp-chip { white-space: nowrap; min-width: 0; }
 .dsp-sources .dsp-chip .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsp-sources .dsp-chip { border-left: 3px solid var(--cc); }
+
+/* ── Arrangement (screens laid out as they hang in the room) ── */
+.arr { margin: 16px 20px 0; max-width: 860px; border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 10px; background: rgba(0,0,0,.18); }
+.arr-head { gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); }
+.arr-title { font: 600 13px/1.2 var(--font-display, system-ui); }
+.arr-wrap { padding: 8px 10px 0; display: flex; justify-content: center; }
+.arr-stage { position: relative; background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1px); background-size: 14px 14px; border-radius: 6px; }
+.arr-screen { position: absolute; box-sizing: border-box; border: 2px solid var(--rc); background: color-mix(in srgb, var(--rc) 22%, #1c1c1c); border-radius: 4px; cursor: grab; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; touch-action: none; user-select: none; transition: box-shadow .15s ease; }
+.arr-screen.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--rc); }
+.arr-screen.dragging { cursor: grabbing; opacity: .85; z-index: 2; transition: none; }
+.arr-name { display: flex; align-items: center; gap: 6px; font: 600 12px/1.2 system-ui; color: #fff; white-space: nowrap; }
+.arr-meta { font: 11px/1.2 system-ui; color: rgba(255,255,255,.7); white-space: nowrap; }
+.arr-pos { position: absolute; left: 6px; top: 4px; font: 700 11px/1 system-ui; color: var(--rc); }
+.arr-help { padding: 6px 12px 10px; margin: 0; }

@@ -10,7 +10,7 @@ Stack: Electron + electron-vite + React 19 + TypeScript + zustand. No backend re
 
 | ProPresenter | Reach Presenter |
 |---|---|
-| Screens + Looks + Props hacks for odd displays | **Canvas** = a logical screen ("Main", "LED Wall", "Lobby", "Stage"). A canvas can have **Regions** (e.g. "LED Top"/"LED Bottom" of a stacked wall). |
+| Screens + Looks + Props hacks for odd displays | **Canvas** = a logical screen ("Main", "LED Wall", "Lobby", "Stage"). A canvas can have **Regions**, one per physical screen (e.g. the "LED Lyrics" strip above the "LED Wall"), arranged by dragging in Displays → Arrangement (`src/shared/arrange.ts`, RPC `displays.arrange` moves region-anchored elements along). |
 | Screen configuration per machine | **Output** = routes a canvas *or one region* to a destination: local display, floating window, NDI, DeckLink SDI port (docs/decklink.md), network receiver, or a group. Outputs are machine-local and remembered. Two outputs with the same source = duplication. |
 | Looks | `canvas.layers` (which layers a canvas shows) |
 | One slide design for all screens | `slide.elements` (base) + optional `slide.variants[canvasId]` designed in that canvas's pixel space, edited with region guides |

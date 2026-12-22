@@ -34,10 +34,17 @@ API (`src/shared/themes.ts`, pure functions usable in main or renderer):
 - `resolveSlideWithCanvasTheme(slide, size, canvas, themes)` — what a canvas with `canvas.themeId` should draw for a
   slide without its own variant (output renderers can adopt this).
 - `workspace.defaultThemeId` — applied by the editor to new presentations; importers may call `applyTheme` too.
+- `lyricsThemeForCanvas(canvas, { id, lyricsRegionId?, mediaRegionId? })` — a lyrics theme for a multi-screen canvas: the
+  words fill one screen (default: the smallest, the lyric strip), background media plays on another (default: the biggest).
+  Displays → Arrangement → "Lyrics look…" makes one plus a "Lyrics" look that picks it for that canvas, so 1920×1080 songs
+  are restyled live without touching the song files.
+- `mediaRegionFor(slide, canvas, themes)` — which region background/video media is confined to while `slide` is live
+  (the slide's own variant, else the canvas theme's template variant; undefined = the whole canvas).
 
 ## Per-screen layouts (variants)
 `slide.variants[canvasId] = { elements, background? }` in that canvas's pixel space (see `src/shared/editor-variants.ts`:
-`createVariant`, `applyVariantLayout`, `setVariant`). Text in a variant is **single-source**: a variant text box with a
+`createVariant`, `applyVariantLayout`, `setVariant`). On a multi-screen canvas a variant may set `mediaRegionId`: while that
+slide is live, the background and video layers play only inside that region (Edit → canvas tab → "Media on"). Text in a variant is **single-source**: a variant text box with a
 `role` shows the base box's paragraphs with the same role (`linkVariantElements`, applied in `resolveSlideForCanvas`).
 `linked: false` gives it its own words. Importers only need to write `slide.elements`.
 

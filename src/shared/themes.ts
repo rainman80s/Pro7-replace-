@@ -13,8 +13,8 @@
  *  - `presentation.themeId` + the chosen template per slide are remembered, so after editing a theme
  *    `applyTheme` can simply be run again ("Update presentations using this theme").
  */
-import type { Canvas, Fill, ID, Presentation, Size, Slide, SlideElement, SlideVariant, TextElement, TextRun, Theme } from './model'
-import { linkVariantElements } from './model'
+import type { Canvas, Fill, ID, Presentation, Region, Size, Slide, SlideElement, SlideVariant, TextElement, TextRun, Theme } from './model'
+import { linkVariantElements, mainRegion } from './model'
 import { clone, isContentText, paragraphsText, setParagraphsText, uid } from './editor-util'
 import { BUILTIN_THEMES } from './themes-builtin'
 
@@ -119,6 +119,7 @@ export function applyTemplate(slide: Slide, template: Slide): Slide {
   for (const [cid, tv] of Object.entries(template.variants ?? {})) {
     const v: SlideVariant = { elements: linkVariantElements(next.elements, restyleElements(slide.elements, tv.elements, false)) }
     if (tv.background) v.background = clone(tv.background)
+    if (tv.mediaRegionId) v.mediaRegionId = tv.mediaRegionId
     variants[cid] = v
   }
   if (Object.keys(variants).length) next.variants = variants
@@ -218,4 +219,58 @@ export function resolveSlideWithCanvasTheme(
   const tv = tpl.slide.variants?.[canvas.id]
   if (tv) return { elements: restyleElements(slide.elements, tv.elements, false), background: tv.background ?? tpl.slide.background, size: { width: canvas.width, height: canvas.height } }
   return { elements: restyleElements(slide.elements, tpl.slide.elements), background: tpl.slide.background, size: theme.size ?? size }
+}
+
+/**
+ * Where background / video media plays on a multi-screen canvas while `slide` is live: the region named by the
+ * slide's own layout for that canvas, else by the canvas theme's template layout. Undefined = the whole canvas.
+ */
+export function mediaRegionFor(
+  slide: Slide | undefined, canvas: Pick<Canvas, 'id' | 'regions' | 'themeId'>, themes: Theme[]
+): Region | undefined {
+  if (!slide || !canvas.regions?.length) return undefined
+  const own = slide.variants?.[canvas.id]
+  let id = own?.mediaRegionId
+  if (!own && canvas.themeId) {
+    const theme = themes.find((t) => t.id === canvas.themeId)
+    id = (theme && pickTemplate(theme, slide))?.slide.variants?.[canvas.id]?.mediaRegionId
+  }
+  return id ? canvas.regions.find((r) => r.id === id) : undefined
+}
+
+/** The region that suits lyrics on a multi-screen canvas: the smallest (the lyric strip). */
+export function lyricsRegion(regions: Region[]): Region | undefined {
+  let best: Region | undefined
+  for (const r of regions) if (!best || r.rect.w * r.rect.h < best.rect.w * best.rect.h) best = r
+  return best
+}
+
+/**
+ * A lyrics theme laid out for one multi-screen canvas: the words fill `lyricsRegionId` (default: the smallest screen)
+ * and the song's background media plays on `mediaRegionId` (default: the biggest). Slides keep their 1920×1080 design;
+ * a Look that picks this theme for the canvas restyles them live. Edit it like any other theme.
+ */
+export function lyricsThemeForCanvas(
+  canvas: Pick<Canvas, 'id' | 'name' | 'width' | 'height' | 'regions'>,
+  opts: { id: ID; name?: string; lyricsRegionId?: ID; mediaRegionId?: ID | null } = { id: uid() }
+): Theme {
+  const lyr = canvas.regions.find((r) => r.id === opts.lyricsRegionId) ?? lyricsRegion(canvas.regions)
+  const media = opts.mediaRegionId === null ? undefined : canvas.regions.find((r) => r.id === opts.mediaRegionId) ?? mainRegion(canvas.regions.filter((r) => r.id !== lyr?.id))
+  const box = lyr?.rect ?? { x: 0, y: 0, w: canvas.width, h: canvas.height }
+  const fontSize = Math.max(40, Math.min(110, Math.round(box.h * 0.3)))
+  const lyrics = (frame: { x: number; y: number; w: number; h: number }, size: number): TextElement => ({
+    id: uid(), type: 'text', role: 'lyrics', name: 'Lyrics', frame,
+    paragraphs: [{ runs: [{ text: 'Amazing grace how sweet the sound' }] }, { runs: [{ text: 'That saved a wretch like me' }] }],
+    style: { fontFamily: 'Reach Sans', fontSize: size, fontWeight: 600, color: '#FFFFFF', lineHeight: 1.15 },
+    align: 'center', verticalAlign: 'middle', autoFit: true, ...(lyr ? { regionId: lyr.id } : {})
+  })
+  const inset = { x: Math.round(box.x + box.w * 0.04), y: Math.round(box.y + box.h * 0.08), w: Math.round(box.w * 0.92), h: Math.round(box.h * 0.84) }
+  const variant: SlideVariant = { elements: [lyrics(inset, fontSize)] }
+  if (media) variant.mediaRegionId = media.id
+  const base = lyrics({ x: 150, y: 120, w: 1620, h: 840 }, 64)
+  delete base.regionId
+  return {
+    id: opts.id, name: opts.name ?? `Lyrics · ${canvas.name}`, size: { width: 1920, height: 1080 },
+    templates: [{ id: uid(), name: 'Lyrics', slide: { id: uid(), elements: [base], variants: { [canvas.id]: variant } } }]
+  }
 }

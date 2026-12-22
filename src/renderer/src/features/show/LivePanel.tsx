@@ -5,7 +5,8 @@ import { Fit, SlideThumb } from '@shared/render/SlideView'
 import { LiveCanvas } from '@shared/render/LiveCanvas'
 import { Badge, Button, ErrorBoundary, Icon, Kbd, Panel, Tooltip } from '@ui/index'
 import { allShowPanels } from '../../app/registry'
-import { useApp } from '../../app/store'
+import { useAllThemes, useApp } from '../../app/store'
+import { applyActiveLook } from '@shared/looks'
 import { LooksPanel } from './LooksPanel'
 import { ClearGroupButtons } from '../control/ClearGroups'
 import { advanceOrReveal } from './advanceGuard'
@@ -109,9 +110,12 @@ export function LivePanel(): ReactNode {
 
 function Preview({ canvas, live, label, small }: { canvas: Canvas; live: LiveState; label?: string; small?: boolean }): ReactNode {
   const workspace = useApp((s) => s.workspace)
+  const themes = useAllThemes()
+  const themeId = applyActiveLook(canvas, workspace).themeId
+  const canvasTheme = themeId ? themes.find((t) => t.id === themeId) ?? null : null
   return (
     <figure className={`preview ${small ? 'small' : ''}`} data-testid="live-preview" style={{ aspectRatio: `${canvas.width} / ${canvas.height}` }}>
-      <Fit size={{ width: canvas.width, height: canvas.height }}><LiveCanvas canvas={canvas} live={live} workspace={workspace ?? undefined} showRegions /></Fit>
+      <Fit size={{ width: canvas.width, height: canvas.height }}><LiveCanvas canvas={canvas} live={live} workspace={workspace ?? undefined} canvasTheme={canvasTheme} showRegions /></Fit>
       {label && <figcaption>{label}</figcaption>}
       {(live.blackout || live.logo) && <span className="preview-badge" data-testid="preview-badge">{live.blackout ? 'BLACK' : 'LOGO'}</span>}
     </figure>

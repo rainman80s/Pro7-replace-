@@ -2,10 +2,12 @@
  * Shared renderer state. Everything here mirrors main-process state and stays in
  * sync through events, so any feature can just `useLive()` / `useWorkspace()`.
  */
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { getApi } from '@shared/client'
 import type { DisplayInfo, PresentationSummary } from '@shared/api'
-import type { ID, LiveState, MediaItem, Output, Playlist, Presentation, WorkspaceConfig } from '@shared/model'
+import type { ID, LiveState, MediaItem, Output, Playlist, Presentation, Theme, WorkspaceConfig } from '@shared/model'
+import { allThemes } from '@shared/themes'
 import { emptyLiveState } from '@shared/model'
 
 export const api = getApi()
@@ -165,3 +167,14 @@ export async function readDoc<T>(name: string, fallback: T): Promise<T> {
   return (v as T) ?? fallback
 }
 export const writeDoc = (name: string, value: unknown): Promise<void> => api.invoke('workspace.writeDoc', { name, value })
+
+/** Every theme (built-in + the workspace's own), kept up to date as the themes doc changes. */
+export function useAllThemes(): Theme[] {
+  const [themes, setThemes] = useState<Theme[]>(() => allThemes(null))
+  useEffect(() => {
+    const load = (): void => void readDoc<Theme[] | null>('themes', null).then((d) => setThemes(allThemes(d)))
+    load()
+    return api.on('workspace.docChanged', ({ name }) => { if (name === 'themes') load() })
+  }, [])
+  return themes
+}

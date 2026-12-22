@@ -211,6 +211,11 @@ export type ServiceFilter = 'all' | '1st' | '2nd'
 export interface SlideVariant {
   elements: SlideElement[]
   background?: Fill
+  /**
+   * Multi-screen canvases only: background and video media play inside this region instead of across the
+   * whole canvas while this slide is live (e.g. lyrics on the top LED strip, the song's motion loop on the wall).
+   */
+  mediaRegionId?: ID
 }
 
 export type Fill =
@@ -660,10 +665,10 @@ export function groupOfSlide(p: Presentation, slideId: ID): SlideGroup | undefin
 
 /** Elements + background to draw for a slide on a given canvas. */
 /**
- * Where a slide goes on a multi-screen canvas (e.g. "Front LED": top LED 1920×880 over bottom LED 1920×320).
+ * Where a slide goes on a multi-screen canvas (e.g. "Front LED": the 1920×320 lyric strip above the 1920×880 wall).
  * - Built for the whole canvas (same shape): spans every screen.
  * - Built exactly for one screen (same pixel size as a region): fills that screen.
- * - Anything else (1920×1080 songs, a 2304×384 banner…): goes on the first screen (the top), fitted,
+ * - Anything else (1920×1080 songs, a 2304×384 banner…): goes on the biggest screen (the main wall), fitted,
  *   like ProPresenter sending a presentation to the main LED wall. Never centred across the seam.
  */
 export function regionForSlide(size: Size, canvas: Pick<Canvas, 'width' | 'height' | 'regions'>): Rect | undefined {
@@ -671,7 +676,14 @@ export function regionForSlide(size: Size, canvas: Pick<Canvas, 'width' | 'heigh
   if (!regions.length || !size.width || !size.height) return undefined
   const ar = size.width / size.height
   if (Math.abs(ar - canvas.width / canvas.height) / (canvas.width / canvas.height) < 0.01) return undefined
-  return (regions.find((r) => r.rect.w === size.width && r.rect.h === size.height) ?? regions[0]).rect
+  return (regions.find((r) => r.rect.w === size.width && r.rect.h === size.height) ?? mainRegion(regions))!.rect
+}
+
+/** The biggest screen of a multi-screen canvas (ties → the first). */
+export function mainRegion(regions: Region[]): Region | undefined {
+  let best: Region | undefined
+  for (const r of regions) if (!best || r.rect.w * r.rect.h > best.rect.w * best.rect.h) best = r
+  return best
 }
 
 export function resolveSlideForCanvas(

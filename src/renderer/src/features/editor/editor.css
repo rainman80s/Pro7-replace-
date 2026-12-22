@@ -52,6 +52,7 @@
 .ed-ctab.on { background: var(--bg-sunken); color: var(--text); border-color: var(--border); }
 .ed-ctab .dim { font-size: 11px; }
 .ed-ctab-dot { width: 8px; height: 8px; border-radius: 50%; }
+.ed-ctab-arr { flex: none; display: block; }
 .ed-variant-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 14%, var(--bg-sunken)); border-bottom: 1px solid var(--border); font-size: 12px; flex-wrap: wrap; }
 .ed-variant-bar.subtle { background: var(--bg-sunken); }
 .ed-allscreens { display: flex; gap: 10px; padding: 8px 10px; background: var(--bg-sunken); border-bottom: 1px solid var(--border); overflow-x: auto; align-items: flex-end; }
@@ -187,3 +188,5 @@
 .ed-pick-wrap { display: flex; gap: 12px; align-items: flex-start; }
 .ed-pick-bins { display: flex; flex-direction: column; gap: 1px; width: 170px; flex: none; padding-right: 8px; border-right: 1px solid var(--divider); }
 .ed-pick-wrap .ed-pick-grid { max-height: 52vh; overflow: auto; }
+.ed-media-region { position: absolute; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(56,134,206,.10) 0 18px, rgba(56,134,206,.04) 18px 36px); display: flex; align-items: flex-end; justify-content: flex-end; }
+.ed-media-region span { margin: 10px 14px; padding: 2px 10px; border-radius: 4px; background: rgba(0,0,0,.55); color: rgba(255,255,255,.85); font-weight: 600; }

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import type { Canvas, LayerId, LiveMedia, LiveSlide, LiveState, Rect, Region, Slide, StageLayout, TimerState, Transition, WorkspaceConfig } from '../model'
 import { resolveSlideForCanvas, regionForSlide, slideText } from '../model'
 import type { Theme } from '../model'
-import { resolveSlideWithCanvasTheme } from '../themes'
+import { mediaRegionFor, resolveSlideWithCanvasTheme } from '../themes'
 import { mediaUrl } from '../media'
 import { applyActiveLook, destinationIncludes } from '../looks'
 import { AsciiBackground } from './AsciiBackground'
@@ -269,6 +269,18 @@ export function LiveCanvas({ canvas: rawCanvas, live: incoming, workspace, stage
   const tokens = liveTokens(live, now)
   const on = (l: LayerId): boolean => canvas.layers?.[l] !== false && !live.cleared[l] && !(transparent && l === 'background')
   const full: CSSProperties = { position: 'absolute', inset: 0 }
+  // Multi-screen canvas: the live slide's layout (or the screen's theme) may keep media on one screen
+  // (lyrics on the strip, the motion loop on the wall). It stays there after the slide is cleared.
+  const mediaHeld = useRef<{ key: string; rect?: Rect }>({ key: '' })
+  if (live.slide) {
+    const rect = mediaRegionFor(live.slide.slide, canvas, canvasTheme ? [canvasTheme] : [])?.rect
+    mediaHeld.current = { key: canvas.id, rect }
+  } else if (mediaHeld.current.key !== canvas.id) mediaHeld.current = { key: canvas.id }
+  const mediaRect = mediaHeld.current.rect
+  const pct = (v: number, of: number): string => `${(v / of) * 100}%`
+  const mediaBox: CSSProperties = mediaRect
+    ? { position: 'absolute', left: pct(mediaRect.x, canvas.width), top: pct(mediaRect.y, canvas.height), width: pct(mediaRect.w, canvas.width), height: pct(mediaRect.h, canvas.height), overflow: 'hidden' }
+    : full
 
   let content: ReactNode
   if (canvas.kind === 'stage') {
@@ -280,14 +292,14 @@ export function LiveCanvas({ canvas: rawCanvas, live: incoming, workspace, stage
     content = (
       <>
         {on('background') && (
-          <div style={full} data-layer="background">
+          <div style={mediaBox} data-layer="background">
             <TransitionStack id={live.background?.media.src ?? 'none'} transition={live.background?.transition ?? { type: 'dissolve', duration: 0.6 }}>
               {live.background ? <MediaLayer m={live.background} muted frozen={frozen} /> : null}
             </TransitionStack>
           </div>
         )}
         {on('video') && (
-          <div style={full} data-layer="video">
+          <div style={mediaBox} data-layer="video">
             <TransitionStack id={live.video ? `${live.video.media.src}@${live.video.startedAt ?? 0}` : 'none'} transition={live.video?.transition ?? { type: 'dissolve', duration: 0.25 }}>
               {live.video ? <MediaLayer m={live.video} muted={!audio} frozen={frozen} /> : null}
             </TransitionStack>

@@ -19,7 +19,9 @@ You're taking over development of **Reach Presenter**, a from-scratch replacemen
 Show / Edit / Media / Bible / Displays / Connectors / Settings screens; ProPresenter-style UI (neutral greys, icon-over-label toolbar, flat slide tiles with grey label bar, number left, label right in its ProPresenter label colour, white action glyphs top-left, orange outline = live, blue = selected, macOS translucent menus with submenus); iOS-style motion (`src/renderer/src/ui/motion.css`, `pp-grid.css`, `pro-skin.css`); ProPresenter file + playlist + media-bin import; Planning Center sync (playlists from plans); Notion, Figma, MIDI, OBS, Bible (API-key search in the search box), QR slides, Pexels backgrounds; phone remote (`/remote`, PIN) and network output screens (`/output.html`); motion-background media bin; ASCII motion background generator; lyric formatter/corrector; arrangements ("Reach" is the default arrangement name; insert blanks between sections; match group colours); 1st/2nd service tagging + filter; Looks, slide destinations, stage layouts, clear groups (CLEAR ALL, Clear to logo), exit actions, timers on slides; disabled slides stay visible dimmed and are skipped; async library loading (iCloud "Optimize Storage" placeholders used to freeze the app).
 
 ## The church's real screen setup (copied from their ProPresenter)
-- **Front LED** edit canvas 1920×1200 = LED WALL (top) 1920×880 + LED LYRICS (bottom) 1920×320, stacked. Images built 1920×1200 span both; a slide built exactly for one screen fills it; anything else (1920×1080 songs, the 2304×384 Call to Worship banner) goes on the top screen.
+- **Front LED** edit canvas 1920×1200 = LED LYRICS strip (top, ~1920×320 — the user says it may really be ~380) above the LED WALL (bottom) 1920×880. Images built 1920×1200 span both; a slide built exactly for one screen fills it; anything else (1920×1080 songs, the 2304×384 Call to Worship banner) goes on the biggest screen (the wall).
+- Songs are restyled for the LED by a **Lyrics look**: Displays → Screens → Front LED → Arrangement → "Lyrics look…" makes a theme (words on the strip, the song's background media on the wall) and a "Lyrics" look that uses it. Song files stay 1920×1080.
+- Note: a workspace imported before Dec 21 has the wall on top. Fix it once on the church Mac: Displays → Screens → Front LED → "Swap top / bottom".
 - Outputs: DeckLink Duo 2 port 1 → top LED, port 3 → bottom LED, port 2 → Key (1920×1080 plain feed, no announcements/messages), all 1080p29.97 (mode `Hp29`); Stage Display on the HDMI "Blackmagic" display (1080p60).
 - Looks: SHOW ALL, BLANK KEY. This was set up on the church MacBook Pro for a Dec 20 display test (not yet verified with the DeckLink plugged in).
 
@@ -34,10 +36,13 @@ Quit with Cmd+Q. Media library (~14.6 GB) is still in iCloud, not downloaded; so
 2. Bug: status bar says "4 screens connected" when none are.
 3. An empty duplicate "Sunday, December 20" playlist shadows the real Planning Center one in the service picker.
 4. ProPresenter look still missing: continuous scroll through the whole service in Show with coloured section bars (e.g. blue "Worship & Greeting"), ProPresenter-style service list on the left, menu items Quick Edit / Transitions / Hot Key / Group ▸ / Label ▸.
-5. Decide whether 1920×1080 songs should span both LED screens or stay on the top screen (currently top).
+5. ~~Decide where 1080 songs go~~ — decided: a Lyrics look/theme puts lyrics on the top strip and media on the wall (done Dec 21). Without the look, off-size slides go on the biggest screen.
 6. Lines in brackets like "(Oh oh oh)" are hidden as stage directions — confirm with the user whether echo lines should stay.
 7. Package as a real Mac app (`npm run dist:mac`) so volunteers don't need Terminal.
 8. UI built but not yet checked by eye in the real app: clear-group settings, timer element, "when leaving this slide" actions, Looks editor.
+
+9. Screen arrangement (Displays → Screens → Arrangement) done Dec 21: drag screens, swap, add detected displays / SDI ports / network TVs as screens, Lyrics look. Not yet tried on the church Mac or with the real DeckLink.
+10. Tests: `tests/e2e-*.mjs` need `npm i --no-save playwright` first (it isn't in package.json). On macOS, `e2e-displays.mjs` hangs near the end (simulated outputs keep Electron from quitting); `e2e-arrange.mjs` force-quits after 5 s for that reason.
 
 ## How to work with this user
 - Short, plain-language updates; they're a church production lead, not a developer. Give Terminal commands in their own code blocks.

@@ -6,6 +6,7 @@ import { defineFeature } from '../../app/feature'
 import { api, useApp } from '../../app/store'
 import { CanvasEditor } from './CanvasEditor'
 import { ScreenEditor } from './ScreenEditor'
+import { ScreenArrangement } from './ScreenArrangement'
 import { LookEditor } from './Looks'
 import { ScreenList } from './ScreenList'
 import { selEq, type Sel } from './screens-logic'
@@ -80,10 +81,16 @@ function ScreensPage(): ReactNode {
   const [picked, setPicked] = useState<Sel | null>(null)
   const [lookId, setLookId] = useState<string | null>(null)
   const sel: Sel | null = picked && canvases.some((c) => c.id === picked.canvasId && (!picked.regionId || c.regions.some((r) => r.id === picked.regionId))) ? picked : canvases[0] ? { canvasId: canvases[0].id } : null
+  const canvas = sel ? canvases.find((c) => c.id === sel.canvasId) : undefined
   return (
     <div className="scr-window">
       <ScreenList sel={sel} lookId={lookId} onSelect={(s) => { setLookId(null); setPicked((p) => (p && selEq(p, s) ? p : s)) }} onSelectLook={setLookId} />
-      <main className="scr-main">{lookId ? <LookEditor lookId={lookId} /> : sel ? <ScreenEditor key={`${sel.canvasId}:${sel.regionId ?? ''}`} sel={sel} /> : <div className="scr-detail-empty">Add a screen with + to get started.</div>}</main>
+      <main className="scr-main">{lookId ? <LookEditor lookId={lookId} /> : sel ? (
+        <>
+          {canvas && <ScreenArrangement canvas={canvas} sel={sel} onSelect={(s) => setPicked(s)} />}
+          <ScreenEditor key={`${sel.canvasId}:${sel.regionId ?? ''}`} sel={sel} />
+        </>
+      ) : <div className="scr-detail-empty">Add a screen with + to get started.</div>}</main>
     </div>
   )
 }

@@ -149,3 +149,18 @@ export function setCanvasTheme(canvasId: ID, themeId: ID | undefined): void {
 }
 
 export type { Presentation, Slide, SlideElement }
+
+/** On a multi-screen canvas tab: which screen background / video media plays on while this slide is live (undefined = all). */
+export function setMediaRegion(regionId: ID | undefined): void {
+  const { slideId, canvasId } = get()
+  const canvas = audienceCanvases().find((c) => c.id === canvasId)
+  if (!slideId || !canvas) return
+  updateSlide(slideId, (s) => {
+    const v = s.variants?.[canvas.id]
+    if (!v) return s
+    const next = { ...v }
+    if (regionId) next.mediaRegionId = regionId
+    else delete next.mediaRegionId
+    return setVariant(s, canvas.id, next)
+  }, `Media on ${canvas.regions.find((r) => r.id === regionId)?.name ?? 'every screen'}`)
+}

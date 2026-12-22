@@ -120,6 +120,7 @@ export function applyVariantLayout(source: Slide, canvasId: string, target: Slid
   }
   const variant: SlideVariant = { elements: linkVariantElements(target.elements, elements) }
   if (v.background) variant.background = clone(v.background)
+  if (v.mediaRegionId) variant.mediaRegionId = v.mediaRegionId
   return setVariant(target, canvasId, variant)
 }
 
