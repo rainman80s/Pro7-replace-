@@ -93,8 +93,8 @@ function Remote(): ReactNode {
       </div>
 
       <div className="rm-nav">
-        <button className="rm-btn big" onClick={() => call('live.prev')}>◀ Back</button>
-        <button className="rm-btn big primary" data-testid="rm-next-btn" onClick={() => call('live.next')}>Next ▶</button>
+        <button className="rm-btn big" disabled={!connected} onClick={() => call('live.prev')}>◀ Back</button>
+        <button className="rm-btn big primary" data-testid="rm-next-btn" disabled={!connected} onClick={() => call('live.next')}>Next ▶</button>
       </div>
 
       <div className="rm-grid">

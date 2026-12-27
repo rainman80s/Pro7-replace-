@@ -13,6 +13,8 @@ import { snapshot } from './history'
 export interface HostOptions {
   root: () => string
   pin: () => string
+  /** Replaces the plain PIN comparison (the app adds a limit on guesses). */
+  checkPin?: (candidate: string, address: string) => boolean
   name: () => string
   enabled: () => boolean
   /** Called after a replica changed a file here (path, 'put' | 'delete'). */
@@ -50,7 +52,8 @@ export function createSyncHost(o: HostOptions): (req: IncomingMessage, res: Serv
   return async (req, res, url) => {
     if (!url.pathname.startsWith('/sync/')) return false
     if (!o.enabled()) { send(res, 404, { error: 'This computer is not sharing its workspace.' }); return true }
-    if (!eq(String(req.headers['x-reach-pin'] ?? ''), o.pin())) { send(res, 401, { error: 'Wrong PIN' }); return true }
+    const given = String(req.headers['x-reach-pin'] ?? '')
+    if (!(o.checkPin ? o.checkPin(given, (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')) : eq(given, o.pin()))) { send(res, 401, { error: 'Wrong PIN' }); return true }
     const root = o.root()
     const op = url.pathname.slice('/sync/'.length)
     try {

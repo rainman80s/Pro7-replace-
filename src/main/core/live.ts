@@ -1,9 +1,11 @@
+import { normalize } from 'node:path'
 import type { ID, LayerId, LiveMedia, LiveSlide, LiveState, Macro, Presentation, SlideAction, TimerState } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, emptyLiveState, orderedSlides, stepIndex } from '@shared/model'
 import { effectiveDestination } from '@shared/looks'
 import { cueSequence, playlistItemOf, type CueSide } from '@shared/cue-actions'
 import { api } from './api'
 import { library } from './library'
+import { server } from './server'
 import { workspace } from './workspace'
 
 export type ActionHandler = (params: Record<string, unknown>, action: SlideAction) => void | Promise<void>
@@ -304,6 +306,16 @@ export function registerLiveApi(): void {
   live.registerAction('timer.reset', (p) => void live.timer('reset', p as never))
   live.registerAction('stage.message', (p) => void live.mutate((s) => { s.stageMessage = String(p.text ?? '') }))
   live.registerAction('macro.run', (p) => live.runMacro(String(p.id)))
+}
+
+/** Files outside the workspace that other screens may ask for: what's on screen now, the logo, and the media bin. */
+server.usesFile = (path) => {
+  const uses = (value: unknown): boolean => [...JSON.stringify(value ?? null).matchAll(/"src":("(?:[^"\\]|\\.)*")/g)].some((m) => localPath(JSON.parse(m[1]) as string) === path)
+  return library.listMedia().some((m) => localPath(m.src) === path) || uses(live.state) || uses(workspace.config)
+}
+const localPath = (src: string): string | null => {
+  if (/^(https?|data|blob|gen|workspace):/i.test(src)) return null
+  return normalize(src.startsWith('file://') ? decodeURIComponent(src.slice(7)) : src.startsWith('file:') ? src.slice(5) : src)
 }
 
 api.on('workspace.changed', () => live.refreshNext())

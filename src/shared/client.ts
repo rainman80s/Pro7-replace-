@@ -27,6 +27,7 @@ function createWsClient(): ApiClient {
   let ws: WebSocket | null = null
   let queue: string[] = []
   let retry = 500
+  let opened = false
 
   const params = new URLSearchParams(location.search)
   const token = params.get('token') ?? localStorage.getItem('reach.token') ?? ''
@@ -37,6 +38,7 @@ function createWsClient(): ApiClient {
     ws = new WebSocket(`${proto}://${host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`)
     ws.onopen = () => {
       retry = 500
+      opened = true
       for (const m of queue) ws!.send(m)
       queue = []
       listeners.get('$connected')?.forEach((l) => l(true))
@@ -67,6 +69,8 @@ function createWsClient(): ApiClient {
     transport: 'ws',
     invoke(method: string, payload?: unknown) {
       return new Promise((resolve, reject) => {
+        // Lost the connection: fail now. Saving taps up would fire five "Next"s at once when the Wi-Fi comes back.
+        if (opened && ws?.readyState !== WebSocket.OPEN) return reject(new Error('Disconnected'))
         const id = seq++
         pending.set(id, { resolve, reject })
         const m = JSON.stringify({ id, method, payload })

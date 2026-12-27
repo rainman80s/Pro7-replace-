@@ -2,13 +2,17 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import { createReadStream, promises as fs } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { networkInterfaces } from 'node:os'
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { mediaKindFromPath } from '@shared/media'
 import { api, type CallContext } from './api'
 import { local } from './local'
 import { workspace } from './workspace'
 import { streamTo } from './stream-file'
+import { PinGuard, clientAddress, isTrustedLocal } from './access'
+
+/** Events a screen without the PIN may hear. Everything else (library, services, integrations…) needs the PIN. */
+const PUBLIC_EVENT = /^(live\.changed|workspace\.(changed|docChanged)|outputs\.|receivers\.)/
 
 const MIME: Record<string, string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json',
@@ -60,6 +64,21 @@ class NetServer {
     return pin
   }
 
+  private guard = new PinGuard()
+  /** Sent by this app's own windows (added in main/index.ts): to the server their pictures look like any website's. */
+  readonly appKey = randomBytes(16).toString('hex')
+  /** Is this the PIN? Repeated wrong guesses from one address are held off for a minute. */
+  checkPin(candidate: string, address: string): boolean {
+    return this.guard.check(candidate, this.pin, address)
+  }
+  /** This app's own pages and programs on this computer — not a website that happens to be open here. */
+  isTrustedLocal(req: IncomingMessage): boolean {
+    return req.headers['x-reach-app'] === this.appKey || isTrustedLocal(req, this.devUrl)
+  }
+
+  /** Says whether a file outside the workspace is one the app uses (on screen, or in the media bin). */
+  usesFile: (path: string) => boolean = () => false
+
   route(prefix: string, handler: RouteHandler): void {
     this.routes.push({ prefix, handler })
     this.routes.sort((a, b) => b.prefix.length - a.prefix.length)
@@ -98,23 +117,26 @@ class NetServer {
     this.wss.on('connection', (ws, req) => this.onSocket(ws, req))
     api.addSink((event, payload) => {
       const msg = JSON.stringify({ event, payload })
-      for (const ws of this.wss!.clients) if (ws.readyState === ws.OPEN) ws.send(msg)
+      const open = PUBLIC_EVENT.test(event)
+      for (const ws of this.wss!.clients) if (ws.readyState === ws.OPEN && (open || this.authorizedSockets.has(ws))) ws.send(msg)
     })
   }
 
+  private authorizedSockets = new WeakSet<WebSocket>()
+
   private onSocket(ws: WebSocket, req: IncomingMessage): void {
     const url = new URL(req.url ?? '/', 'http://x')
-    const address = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
-    const isLoopback = address === '127.0.0.1' || address === '::1'
+    const address = clientAddress(req)
     const client: NetClient = {
       id: Math.random().toString(36).slice(2, 10),
       address,
       userAgent: String(req.headers['user-agent'] ?? ''),
-      authorized: isLoopback || url.searchParams.get('token') === this.pin,
+      authorized: this.isTrustedLocal(req) || this.checkPin(url.searchParams.get('token') ?? '', address),
       hello: {},
       connectedAt: Date.now(),
       send: (event, payload) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ event, payload })) }
     }
+    if (client.authorized) this.authorizedSockets.add(ws)
     ws.on('error', (e) => console.warn('[server] socket error', e.message))
     this.clients.set(client.id, client)
     this.clientListeners.forEach((l) => l('connect', client))
@@ -122,7 +144,8 @@ class NetServer {
       let msg: { id?: number; method?: string; payload?: unknown; hello?: Record<string, unknown>; auth?: string }
       try { msg = JSON.parse(String(raw)) } catch { return }
       if (msg.auth !== undefined) {
-        client.authorized = client.authorized || msg.auth === this.pin
+        client.authorized = client.authorized || this.checkPin(String(msg.auth), address)
+        if (client.authorized) this.authorizedSockets.add(ws)
         client.send('$auth', client.authorized)
         return
       }
@@ -179,6 +202,8 @@ class NetServer {
       file = normalize(decodeURIComponent(parts.join('/')))
       // Absolute paths are only served for real media file types.
       if (!mediaKindFromPath(file)) return send(res, 403, 'Forbidden')
+      // Other devices only get the ones the app is using, not every photo on this computer.
+      if (!this.isTrustedLocal(req) && !this.usesFile(file)) return send(res, 403, 'Forbidden')
     } else return send(res, 404, 'Not found')
     await serveFile(req, res, file, 'public, max-age=3600')
   }
