@@ -9,6 +9,7 @@ import type { DisplayInfo, PresentationSummary } from '@shared/api'
 import type { ID, LiveState, MediaItem, Output, Playlist, Presentation, Theme, WorkspaceConfig } from '@shared/model'
 import { allThemes } from '@shared/themes'
 import { emptyLiveState } from '@shared/model'
+import { setKnownStills } from '@shared/render/still'
 
 export const api = getApi()
 
@@ -129,7 +130,11 @@ export async function startSync(): Promise<void> {
   const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback)
   const refreshLibrary = async (): Promise<void> => set({ library: await safe(api.invoke('library.list'), []) })
   const refreshPlaylists = async (): Promise<void> => set({ playlists: await safe(api.invoke('playlists.list'), []) })
-  const refreshMedia = async (): Promise<void> => set({ media: await safe(api.invoke('media.list'), []) })
+  const refreshMedia = async (): Promise<void> => {
+    const media = await safe(api.invoke('media.list'), [])
+    setKnownStills(media)
+    set({ media })
+  }
 
   api.on('live.changed', (live) => set({ live }))
   api.on('workspace.changed', (workspace) => set({ workspace }))

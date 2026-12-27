@@ -8,7 +8,8 @@ import { mediaUrl } from '@shared/media'
 import { AsciiBackground } from '@shared/render/AsciiBackground'
 import { api } from '../../app/store'
 
-const THUMB_W = 256
+/** Also used for slide tiles (up to 380 px wide, twice that on a Retina screen), so not too small. */
+const THUMB_W = 480
 /** At most this many files are decoded/streamed at once (hundreds of large .mov/.mp4 files in parallel time out disks and cloud-synced folders). */
 const CONCURRENCY = 3
 const RETRY_DELAY_MS = 4000

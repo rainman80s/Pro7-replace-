@@ -2,12 +2,13 @@ import { createContext, memo, useContext, useLayoutEffect, useRef, useState, typ
 import type { Fill, MediaRef, Size, SlideElement, TextElement, TextStyle, Shadow, Paragraph } from '../model'
 import { mediaUrl } from '../media'
 import { AsciiBackground } from './AsciiBackground'
+import { useStill } from './still'
 
 /** Values for dynamic text tokens, e.g. { clock: '10:42', 'current.text': '...', 'timer:abc': '4:59' }. */
 export type Tokens = Record<string, string>
 
-/** Rendering hints passed down the tree. `still`: thumbnails/editor — videos don't autoplay. */
-const RenderContext = createContext<{ still?: boolean }>({})
+/** Rendering hints passed down the tree. `still`: thumbnails/editor — videos don't autoplay. `thumb`: small tiles — draw a small picture, never decode the real file. */
+const RenderContext = createContext<{ still?: boolean; thumb?: boolean }>({})
 
 export function fillStyle(fill?: Fill): CSSProperties {
   if (!fill) return {}
@@ -60,10 +61,19 @@ export function applyTokens(text: string, tokens?: Tokens): string {
   return text.replace(/\{([^{}]+)\}/g, (m, k: string) => (k.trim() in tokens ? tokens[k.trim()] : m))
 }
 
-function MediaFill({ media, fit, video }: { media: MediaRef; fit?: string; video?: Partial<{ loop: boolean; muted: boolean }> }): ReactNode {
-  const { still } = useContext(RenderContext)
+function ThumbMedia({ media, style, isBackground }: { media: MediaRef; style: CSSProperties; isBackground: boolean }): ReactNode {
+  const url = useStill(media, isBackground)
+  const [failed, setFailed] = useState('')
+  // A small picture that has gone missing (not synced yet) falls back to the image itself.
+  const src = failed && failed === url && media.kind === 'image' ? mediaUrl(media) : url
+  return src ? <img src={src} style={style} draggable={false} alt="" decoding="async" onError={() => setFailed(url)} /> : null
+}
+
+function MediaFill({ media, fit, video, isBackground = false }: { media: MediaRef; fit?: string; video?: Partial<{ loop: boolean; muted: boolean }>; isBackground?: boolean }): ReactNode {
+  const { still, thumb } = useContext(RenderContext)
   const style: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: fit === 'stretch' ? 'fill' : ((fit ?? 'cover') as 'cover' | 'contain') }
   if (media.generator) return <AsciiBackground params={media.generator.params} still={still} />
+  if (thumb) return <ThumbMedia media={media} style={style} isBackground={isBackground} />
   if (media.kind === 'video') {
     if (still) return <video src={`${mediaUrl(media)}#t=0.1`} style={style} preload="metadata" muted playsInline />
     return <video src={mediaUrl(media)} style={style} autoPlay playsInline loop={video?.loop ?? true} muted={video?.muted ?? true} />
@@ -262,7 +272,7 @@ export function SlideView({ elements, background, size, tokens, build, opaque, c
     <div data-slide-view style={{ position: 'relative', width: size.width, height: size.height, overflow: 'hidden', background: opaque ? '#000' : undefined, ...(checker && !background ? checkerStyle(size) : null), ...style }}>
       {background && (
         <div style={{ position: 'absolute', inset: 0, ...fillStyle(background) }}>
-          {background.type === 'media' && <MediaFill media={background.media} fit={background.fit} />}
+          {background.type === 'media' && <MediaFill media={background.media} fit={background.fit} isBackground />}
         </div>
       )}
       {elements.map((el) => (build === undefined || (el.buildIn ?? 0) <= build ? <ElementView key={el.id} el={el} tokens={tokens} /> : null))}
@@ -304,6 +314,7 @@ export function Fit({ size, fit = 'contain', children, style, className }: { siz
 }
 
 const STILL = { still: true }
+const THUMB = { still: true, thumb: true }
 /** Wrap editor/thumbnail trees so slide videos show a still frame instead of playing. */
 export function StillMedia({ children }: { children: ReactNode }): ReactNode {
   return <RenderContext.Provider value={STILL}>{children}</RenderContext.Provider>
@@ -314,7 +325,7 @@ export function SlideThumb({ elements, background, size, tokens, checker, style,
   return (
     <div className={className} style={{ aspectRatio: `${size.width} / ${size.height}`, width: '100%', background: '#000', ...style }}>
       <Fit size={size}>
-        <RenderContext.Provider value={STILL}>
+        <RenderContext.Provider value={THUMB}>
           <SlideView elements={elements} background={background} size={size} tokens={tokens} opaque checker={checker}>{children}</SlideView>
         </RenderContext.Provider>
       </Fit>
