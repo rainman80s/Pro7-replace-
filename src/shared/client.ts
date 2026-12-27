@@ -28,6 +28,10 @@ function createWsClient(): ApiClient {
   let queue: string[] = []
   let retry = 500
   let opened = false
+  let heard = 0
+  let since = 0
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let drop = (): void => {}
 
   const params = new URLSearchParams(location.search)
   const token = params.get('token') ?? localStorage.getItem('reach.token') ?? ''
@@ -35,7 +39,9 @@ function createWsClient(): ApiClient {
   const connect = () => {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const host = params.get('server') ?? location.host
-    ws = new WebSocket(`${proto}://${host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`)
+    clearTimeout(retryTimer)
+    const socket = ws = new WebSocket(`${proto}://${host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`)
+    since = Date.now()
     ws.onopen = () => {
       retry = 500
       opened = true
@@ -44,6 +50,7 @@ function createWsClient(): ApiClient {
       listeners.get('$connected')?.forEach((l) => l(true))
     }
     ws.onmessage = (ev) => {
+      heard = Date.now()
       const msg = JSON.parse(String(ev.data))
       if (msg.event) {
         listeners.get(msg.event)?.forEach((l) => l(msg.payload))
@@ -54,16 +61,45 @@ function createWsClient(): ApiClient {
         else p.resolve(msg.result)
       }
     }
-    ws.onclose = () => {
+    const lost = (): void => {
+      if (ws !== socket) return
+      socket.onopen = socket.onclose = socket.onmessage = null
+      ws = null
       listeners.get('$connected')?.forEach((l) => l(false))
       for (const p of pending.values()) p.reject(new Error('Disconnected'))
       pending.clear()
-      setTimeout(connect, retry)
+      retryTimer = setTimeout(connect, retry)
       retry = Math.min(retry * 1.6, 5000)
     }
-    ws.onerror = () => ws?.close()
+    drop = lost
+    ws.onclose = lost
+    ws.onerror = () => { socket.close(); lost() }
   }
   connect()
+
+  /**
+   * Wi-Fi rarely says goodbye: when a phone sleeps or walks out of range the socket just goes quiet and would look
+   * connected for minutes. So ask for a sign of life every few seconds, and give up on it when none comes.
+   */
+  const check = (patience: number): void => {
+    const socket = ws
+    if (!socket) return
+    if (socket.readyState === WebSocket.OPEN) {
+      const asked = Date.now()
+      socket.send(JSON.stringify({ id: seq++, method: 'outputs.time' }))
+      setTimeout(() => { if (ws === socket && heard < asked) { socket.close(); drop() } }, patience)
+    } else if (socket.readyState !== 0 || Date.now() - since > 4000) { socket.close(); drop() }
+  }
+  setInterval(() => check(4000), 5000)
+  // Unlocked, back on the page, or back on the network: don't wait for the next check.
+  const wake = (): void => {
+    if (document.visibilityState !== 'visible') return
+    retry = 500
+    check(1500)
+    if (!ws) connect()
+  }
+  document.addEventListener('visibilitychange', wake)
+  window.addEventListener('online', wake)
 
   return {
     transport: 'ws',
