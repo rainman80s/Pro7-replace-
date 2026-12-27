@@ -8,6 +8,7 @@ import type { ID, MediaRef, Playlist, PlaylistItem } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, orderedSlides, slideInService } from '@shared/model'
 import { LOGO_SCREEN_DATA_URI, toast } from '@ui/index'
 import { api, useApp } from '../../app/store'
+import { finishedServiceItem } from '@shared/service-nav'
 import { adjacentPlayable, insertItem, itemTitle, presentationItem, removeItem } from './logic'
 
 /* ───────────── Show-screen UI state (not persisted) ───────────── */
@@ -69,36 +70,35 @@ export function selectLibraryItem(presentationId: ID): void {
   useApp.getState().select({ selectedPresentationId: presentationId, selectedPlaylistItemId: null })
 }
 
-export function showMedia(media: MediaRef): Promise<void> {
+export function showMedia(media: MediaRef, from?: { playlistId?: ID | null; itemId?: ID | null }): Promise<void> {
   const layer = media.kind === 'audio' ? 'audio' : media.kind === 'video' ? 'video' : 'background'
-  return api.invoke('live.setMedia', { layer, media, loop: media.kind === 'image' ? undefined : false, muted: false }).then(() => undefined, report("Couldn't play that"))
+  return api.invoke('live.setMedia', { layer, media, loop: media.kind === 'image' ? undefined : false, muted: false, playlistId: from?.playlistId ?? undefined, playlistItemId: from?.itemId ?? undefined }).then(() => undefined, report("Couldn't play that"))
 }
 
 /** Start a service item from its first slide (or play it, for media) and select it. */
 export async function startItem(item: PlaylistItem, playlistId: ID | null | undefined): Promise<void> {
   selectItem(item)
   if (item.type === 'presentation') await goToSlide(item.presentationId, 0, { playlistId, itemId: item.id })
-  else if (item.type === 'media') await showMedia(item.media)
+  else if (item.type === 'media') await showMedia(item.media, { playlistId, itemId: item.id })
 }
 
 /**
  * The one "advance" action (Space / → / the Next button).
  *  - nothing on screen yet → start the selected item at its first slide
  *  - middle of an item → next slide (or next build)
- *  - last slide of a service item → first slide of the next item in the service
+ *  - last slide of a service item, or a video/picture item → the next item in the service
  */
 export async function advance(): Promise<void> {
   const s = useApp.getState()
   const cur = s.live.slide
-  if (!cur) {
+  const done = finishedServiceItem(s.live)
+  if (!cur && !done) {
     if (s.selectedPresentationId) await goToSlide(s.selectedPresentationId, 0, { playlistId: s.selectedPlaylistId, itemId: s.selectedPlaylistItemId })
     return
   }
-  const maxBuild = Math.max(0, ...cur.slide.elements.map((e) => e.buildIn ?? 0))
-  const atEnd = !cur.next && (cur.build ?? 0) >= maxBuild
-  if (atEnd && cur.playlistItemId && s.prefs.autoContinue) {
-    const playlist = s.playlists.find((p) => p.id === cur.playlistId)
-    const next = adjacentPlayable(playlist, cur.playlistItemId, 1)
+  if (done && s.prefs.autoContinue) {
+    const playlist = s.playlists.find((p) => p.id === done.playlistId)
+    const next = adjacentPlayable(playlist, done.itemId, 1)
     if (next) return startItem(next, playlist?.id)
     toast("That's the last slide in the service", 'info')
     return
@@ -146,10 +146,11 @@ export async function retreat(): Promise<void> {
 export function peekNext(): { kind: 'slide' } | { kind: 'item'; item: PlaylistItem; title: string } | { kind: 'start' } | { kind: 'end' } | { kind: 'none' } {
   const s = useApp.getState()
   const cur = s.live.slide
-  if (!cur) return s.selectedPresentationId ? { kind: 'start' } : { kind: 'none' }
-  if (cur.next) return { kind: 'slide' }
-  if (cur.playlistItemId && s.prefs.autoContinue) {
-    const next = adjacentPlayable(s.playlists.find((p) => p.id === cur.playlistId), cur.playlistItemId, 1)
+  const done = finishedServiceItem(s.live)
+  if (!cur && !done) return s.selectedPresentationId ? { kind: 'start' } : { kind: 'none' }
+  if (cur?.next && !done) return { kind: 'slide' }
+  if (done && s.prefs.autoContinue) {
+    const next = adjacentPlayable(s.playlists.find((p) => p.id === done.playlistId), done.itemId, 1)
     if (next) return { kind: 'item', item: next, title: itemTitle(next, s.library) }
   }
   return { kind: 'end' }

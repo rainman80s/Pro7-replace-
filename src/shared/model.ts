@@ -535,6 +535,8 @@ export interface LiveState {
   blackout: boolean
   logo: boolean
   frozen: boolean
+  /** The service item that was started last (a song or a video/picture), so Next knows where to carry on from. */
+  serviceItem?: { playlistId: ID; itemId: ID } | null
 }
 
 export const emptyLiveState = (): LiveState => ({

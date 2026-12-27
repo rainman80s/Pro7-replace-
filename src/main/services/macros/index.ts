@@ -102,10 +102,10 @@ function registerCoreActions(): void {
   defineAction({
     type: 'playlist.item', label: 'Service item', category: 'Slides', description: 'Next / previous service item, or item number N (1 = first).',
     params: [P.num('step', 'Step (+1 next, -1 previous)', { optional: true }), P.num('index', 'Or item number', { optional: true, min: 1 })]
-  }, (p) => {
-    const ok = p.index !== undefined && p.index !== ''
+  }, async (p) => {
+    const ok = await (p.index !== undefined && p.index !== ''
       ? goToPlaylistItem({ index: Math.round(Number(p.index)) - 1 })
-      : goToPlaylistItem({ step: Number(p.step ?? 1) || 1 })
+      : goToPlaylistItem({ step: Number(p.step ?? 1) || 1 }))
     if (!ok) throw new Error('No such service item')
   })
   defineAction({
@@ -154,7 +154,7 @@ function onLiveChanged(): void {
   if (key === lastSlideKey) return
   lastSlideKey = key
   if (!s) return
-  const p = s.presentationId ? library.get(s.presentationId) : null
+  const p = s.presentationId ? live.presentation(s.presentationId) : null
   const group = p ? groupOfSlide(p, s.slideId)?.name : undefined
   for (const t of labelTriggers(triggersDoc.current.triggers, s.slide.label, group)) void fireTrigger(t, 'Slide label').catch(() => {})
 }

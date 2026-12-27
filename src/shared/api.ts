@@ -111,7 +111,7 @@ export interface ApiMethods {
   'live.showSlide': { req: { slide: Slide; size?: Size; title?: string; layer?: 'slide' | 'announcement'; transition?: Transition }; res: LiveState }
   'live.next': { req: void; res: LiveState }
   'live.prev': { req: void; res: LiveState }
-  'live.setMedia': { req: { layer: 'background' | 'video' | 'audio'; media: MediaRef | null; loop?: boolean; muted?: boolean; volume?: number; fit?: 'contain' | 'cover' | 'stretch' }; res: LiveState }
+  'live.setMedia': { req: { layer: 'background' | 'video' | 'audio'; media: MediaRef | null; loop?: boolean; muted?: boolean; volume?: number; fit?: 'contain' | 'cover' | 'stretch'; playlistId?: ID; playlistItemId?: ID }; res: LiveState }
   'live.transport': { req: { layer: 'background' | 'video' | 'audio'; action: 'play' | 'pause' | 'restart' | 'seek'; time?: number }; res: LiveState }
   'live.clear': { req: { layer: LayerId | 'all' | 'audio' }; res: LiveState }
   'live.setFlag': { req: { flag: 'blackout' | 'logo' | 'frozen'; value: boolean }; res: LiveState }
