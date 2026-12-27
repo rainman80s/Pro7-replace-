@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { getApi, onConnection } from '@shared/client'
+import { startService } from '@shared/start-service'
 import { emptyLiveState, type LiveState, type Playlist } from '@shared/model'
 import { formatTimer, liveSummary, messageFields, timerLevel, timerValue, type MessagesDoc, type TimersDoc } from '@shared/control'
 import '../ui/fonts.css'
@@ -75,7 +76,7 @@ function Remote(): ReactNode {
   if (auth === 'checking') return <div className="rm"><h1>Reach Remote</h1><div className="rm-conn off"><i />Connecting…</div></div>
 
   const sum = liveSummary(live)
-  const list = lists.find((l) => l.id === live.slide?.playlistId) ?? lists[0]
+  const list = lists.find((l) => l.id === live.slide?.playlistId) ?? startService(lists)
   const items = list?.items ?? []
   const clears: [string, string][] = [['All', 'all'], ['Slide', 'slide'], ['Props', 'props'], ['Messages', 'message']]
 

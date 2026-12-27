@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { hostname } from 'node:os'
 import { api } from './core/api'
@@ -43,7 +43,10 @@ async function loadPage(win: BrowserWindow, page: 'index' | 'output', query: Rec
 }
 
 function createMainWindow(): void {
-  const bounds = local.get<{ width: number; height: number; x?: number; y?: number }>('mainWindow', { width: 1480, height: 920 })
+  const saved = local.get<{ width: number; height: number; x?: number; y?: number }>('mainWindow', { width: 1480, height: 920 })
+  // Opened last time on a screen that isn't there today: come back on this one instead of out of sight.
+  const seen = saved.x === undefined || screen.getAllDisplays().some(({ workArea: a }) => saved.x! + saved.width > a.x + 80 && saved.x! < a.x + a.width - 80 && saved.y! >= a.y - 40 && saved.y! < a.y + a.height - 80)
+  const bounds = seen ? saved : { width: saved.width, height: saved.height }
   mainWindow = new BrowserWindow({
     ...bounds,
     minWidth: 1024,

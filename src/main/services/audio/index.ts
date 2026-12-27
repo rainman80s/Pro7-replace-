@@ -8,6 +8,7 @@ import { fadeVolume, nextTrackIndex, uid, type AudioDoc, type AudioPlaylist, typ
 import type { ID } from '@shared/model'
 import { defineService } from '../../core/service'
 import { api } from '../../core/api'
+import { library } from '../../core/library'
 import { live } from '../../core/live'
 import { DocStore, P, defineAction, pick } from '../macros/lib'
 
@@ -43,6 +44,19 @@ function fade(from: number, to: number, seconds: number, done?: () => void): voi
   }, 150)
 }
 
+/** Move on when the current track runs out. Tracks of unknown length are reported by the player itself (`audio.ended`). */
+function watchForEnd(): void {
+  if (endTimer) clearTimeout(endTimer)
+  endTimer = null
+  const a = live.state.audio
+  const src = currentSrc
+  // The length is measured a moment after a file is added, so the playlist may not have it yet: the media bin does.
+  const duration = a?.media.duration || library.listMedia().find((m) => m.src === src)?.duration
+  if (!a?.playing || !duration) return
+  const at = (a.offset ?? 0) + (a.startedAt ? (Date.now() - a.startedAt) / 1000 : 0)
+  endTimer = setTimeout(() => trackEnded(src), Math.max(0, duration - at) * 1000 + 250)
+}
+
 export function playTrack(playlistId: ID, index = 0): AudioStatus {
   const pl = playlist(playlistId)
   if (!pl) throw new Error('Audio playlist not found')
@@ -59,7 +73,7 @@ export function playTrack(playlistId: ID, index = 0): AudioStatus {
   currentSrc = track.src
   live.setMedia('audio', { media: track, playing: true, loop: pl.mode === 'loop' && pl.tracks.length === 1, volume: pl.fadeIn ? 0 : vol })
   if (pl.fadeIn) fade(0, vol, pl.fadeIn)
-  if (track.duration && track.duration > 0) endTimer = setTimeout(() => void trackEnded(track.src), track.duration * 1000 + 250)
+  watchForEnd()
   return emit()
 }
 
@@ -132,7 +146,7 @@ export default defineService({
       const playing = live.state.audio.playing
       live.transport('audio', playing ? 'pause' : 'play')
       status.playing = !playing
-      if (playing) { if (endTimer) clearTimeout(endTimer); endTimer = null }
+      watchForEnd()
       return emit()
     })
     api.handle('audio.skip', (req) => skip(req?.delta ?? 1))
