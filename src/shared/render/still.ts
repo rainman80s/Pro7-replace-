@@ -17,7 +17,7 @@ const known = new Map<string, string>()
 /** src → object URL, or '' when no picture could be made. */
 const posters = new Map<string, string>()
 const wanted = new Set<string>()
-const queue: string[] = []
+const queue: { src: string; video: boolean }[] = []
 let running = 0
 let version = 0
 const listeners = new Set<() => void>()
@@ -41,7 +41,28 @@ export function setKnownStills(items: { src: string; thumbnail?: string }[]): vo
 export function stillKind(media: Pick<MediaRef, 'kind' | 'src'>, isBackground: boolean, hasThumb: boolean): 'bin' | 'original' | 'poster' {
   const opaque = isBackground || (media.kind === 'image' && /\.(jpe?g|heic)$/i.test(media.src.split('?')[0]))
   if (hasThumb && opaque) return 'bin'
-  return media.kind === 'video' ? 'poster' : 'original'
+  // Generated and animated/vector pictures are drawn as they are; photos are shrunk once and shared.
+  return media.kind === 'video' || (opaque && !/\.(gif|svg)$/i.test(media.src.split('?')[0])) ? 'poster' : 'original'
+}
+
+/** Shrinks a photo off the main thread, so 24 tiles don't each keep a full 4K picture in memory. */
+async function shrink(src: string): Promise<string> {
+  const ctl = new AbortController()
+  const t = setTimeout(() => ctl.abort(), TIMEOUT_MS)
+  try {
+    const blob = await (await fetch(mediaUrl(src), { signal: ctl.signal })).blob()
+    const bmp = await createImageBitmap(blob, { resizeWidth: POSTER_W, resizeQuality: 'medium' })
+    const c = document.createElement('canvas')
+    c.width = bmp.width
+    c.height = bmp.height
+    c.getContext('2d')!.drawImage(bmp, 0, 0)
+    bmp.close()
+    return await new Promise((res) => c.toBlob((b) => res(b ? URL.createObjectURL(b) : ''), 'image/webp', 0.85))
+  } catch {
+    return ''
+  } finally {
+    clearTimeout(t)
+  }
 }
 
 function grab(src: string): Promise<string> {
@@ -76,9 +97,9 @@ function grab(src: string): Promise<string> {
 
 function pump(): void {
   while (running < CONCURRENCY && queue.length) {
-    const src = queue.shift()!
+    const { src, video } = queue.shift()!
     running++
-    void grab(src).then((url) => { posters.set(src, url); changed() }).finally(() => { running--; pump() })
+    void (video ? grab(src) : shrink(src)).then((url) => { posters.set(src, url); changed() }).finally(() => { running--; pump() })
   }
 }
 
@@ -90,10 +111,14 @@ export function useStill(media: MediaRef, isBackground: boolean): string {
   useEffect(() => {
     if (kind !== 'poster' || wanted.has(media.src)) return
     wanted.add(media.src)
-    queue.push(media.src)
+    queue.push({ src: media.src, video: media.kind === 'video' })
     pump()
-  }, [kind, media.src])
+  }, [kind, media.src, media.kind])
   if (kind === 'bin') return thumb!.startsWith('data:') ? thumb! : mediaUrl(thumb)
-  if (kind === 'poster') return posters.get(media.src) ?? ''
+  if (kind === 'poster') {
+    const url = posters.get(media.src)
+    // Couldn't shrink it (e.g. a web image that forbids copying): show the picture itself.
+    return url === '' && media.kind === 'image' ? mediaUrl(media) : url ?? ''
+  }
   return mediaUrl(media)
 }
