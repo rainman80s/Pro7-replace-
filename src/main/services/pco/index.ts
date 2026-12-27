@@ -84,16 +84,16 @@ export default defineService({
         if (d.item.id in extra) {
           const x = extra[d.item.id]
           if (!x) return undefined
-          return { presentationId: x.presentationId, arrangementId: arrangementFor(x.presentationId, d) }
+          return { presentationId: x.presentationId, arrangementId: arrangementFor(songs, x.presentationId, d) }
         }
         const m = matchSong(d.item, songs, s.songLinks)
-        return m.presentationId ? { presentationId: m.presentationId, arrangementId: arrangementFor(m.presentationId, d) } : undefined
+        return m.presentationId ? { presentationId: m.presentationId, arrangementId: arrangementFor(songs, m.presentationId, d) } : undefined
       }
     }
-    function arrangementFor(presentationId: ID, d: DesiredItem): ID | undefined {
-      const p = library.get(presentationId)
+    function arrangementFor(songs: LibrarySong[], presentationId: ID, d: DesiredItem): ID | undefined {
+      const p = songs.find((x) => x.id === presentationId)
       const name = d.item.arrangement?.name?.toLowerCase()
-      return (name && p?.arrangements.find((a) => a.name.toLowerCase() === name)?.id) || undefined
+      return (name && p?.arrangements?.find((a) => a.name.toLowerCase() === name)?.id) || undefined
     }
     const findPlaylist = (planId: string): Playlist | null => library.listPlaylists().find((p) => pcoSource(p)?.ref === planId) ?? null
 

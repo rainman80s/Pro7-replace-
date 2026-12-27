@@ -89,9 +89,9 @@ export function pick<T extends { id: ID; name: string }>(list: T[], params: Reco
   return Number.isFinite(i) && i >= 1 ? list[Math.round(i) - 1] : undefined
 }
 
-/** Where next/prev currently operates (the engine keeps this private; we only read it). */
+/** Where next/prev currently operates. */
 export function liveCursor(): { presentationId: ID; arrangementId?: ID; playlistId?: ID; playlistItemId?: ID } | null {
-  const c = (live as unknown as { cursor: { presentationId: ID; arrangementId?: ID; playlistId?: ID; playlistItemId?: ID } | null }).cursor
+  const c = live.cursor
   if (c) return c
   const s = live.state.slide
   return s?.presentationId ? { presentationId: s.presentationId, playlistId: s.playlistId, playlistItemId: s.playlistItemId } : null
@@ -99,7 +99,7 @@ export function liveCursor(): { presentationId: ID; arrangementId?: ID; playlist
 
 export function currentPresentation(): { p: Presentation; slides: ReturnType<typeof orderedSlides> } | null {
   const c = liveCursor()
-  const p = c ? library.get(c.presentationId) : null
+  const p = c ? live.presentation(c.presentationId) : null
   return p ? { p, slides: orderedSlides(p, c!.arrangementId, workspace.config?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME) } : null
 }
 
@@ -113,7 +113,7 @@ let selectedPlaylistId: ID | undefined
 export const selectPlaylist = (id: ID | undefined): void => { selectedPlaylistId = id }
 
 /** Go to a playlist item by 0-based position among the non-header items, or step ±1 from the live one. */
-export function goToPlaylistItem(opts: { index?: number; step?: number; playlistId?: ID }): boolean {
+export async function goToPlaylistItem(opts: { index?: number; step?: number; playlistId?: ID }): Promise<boolean> {
   const pl = activePlaylist(opts.playlistId)
   if (!pl) return false
   const items = pl.items.filter((i) => i.type === 'presentation')
@@ -125,6 +125,7 @@ export function goToPlaylistItem(opts: { index?: number; step?: number; playlist
   }
   const item = items[i]
   if (!item || item.type !== 'presentation') return false
+  await library.load(item.presentationId)
   live.goToSlide({ presentationId: item.presentationId, index: 0, playlistId: pl.id, playlistItemId: item.id, arrangementId: item.arrangementId })
   return true
 }

@@ -255,6 +255,11 @@ class Library {
     return null
   }
 
+  /** Full presentation if it happens to be in memory. Unlike `get`, a miss does not start a load. */
+  peek(id: ID): Presentation | null {
+    return this.presentations.get(id) ?? null
+  }
+
   /** Full presentation, reading it from disk (off the main thread) if it isn't cached yet. */
   load(id: ID): Promise<Presentation | null> {
     const hit = this.presentations.get(id)
@@ -338,7 +343,7 @@ class Library {
   }
 
   async duplicate(id: ID): Promise<Presentation> {
-    const src = this.get(id)
+    const src = await this.load(id)
     if (!src) throw new Error('Presentation not found')
     const copy: Presentation = JSON.parse(JSON.stringify(src))
     copy.id = newId()

@@ -290,6 +290,21 @@ try {
   await win.waitForSelector(tid('stage'), { timeout: 8000 })
   await win.click(tid('nav-show'))
 
+  step('Next goes through a picture item and on to the song after it (it used to start the picture again, forever)')
+  await win.evaluate(async () => {
+    const pl = (await window.reachBridge.invoke('playlists.list'))[0]
+    const items = pl.items.filter((i) => i.type === 'presentation').slice(0, 2)
+    await window.reachBridge.invoke('live.clear', { layer: 'all' })
+    await window.reachBridge.invoke('playlists.save', { playlist: { ...pl, items: [items[0], { id: 'vid', type: 'media', media: { kind: 'image', src: (await window.reachBridge.invoke('media.list'))[0].src, name: 'Bumper' } }, items[1]] } })
+    const p = await window.reachBridge.invoke('library.get', { id: items[0].presentationId })
+    await window.reachBridge.invoke('live.goToSlide', { presentationId: p.id, index: 0, playlistId: pl.id, playlistItemId: items[0].id, arrangementId: items[0].arrangementId })
+  })
+  await win.waitForTimeout(400) // let the window pick up the changed service (it may not be the one selected)
+  for (let i = 0; i < 40 && (await live()).background?.media.name !== 'Bumper'; i++) { await win.click(tid('go-next')); await win.waitForTimeout(60) }
+  await waitLive((l) => l.background?.media.name === 'Bumper')
+  await win.click(tid('go-next'))
+  await waitLive((l) => l.serviceItem && l.serviceItem.itemId !== 'vid' && l.slide.playlistItemId === l.serviceItem.itemId)
+
   if (shot) {
     await win.click(`${tid('service-item')}:has-text("Amazing Grace")`)
     await win.click(`${tid('slide')} >> nth=2`)

@@ -2,11 +2,18 @@ import type { ID, LayerId, LiveMedia, LiveSlide, LiveState, Macro, Presentation,
 import { DEFAULT_ARRANGEMENT_NAME, emptyLiveState, orderedSlides, stepIndex } from '@shared/model'
 import { effectiveDestination } from '@shared/looks'
 import { cueSequence, playlistItemOf, type CueSide } from '@shared/cue-actions'
+import { adjacentPlayable, finishedServiceItem } from '@shared/service-nav'
 import { api } from './api'
 import { library } from './library'
+import { local } from './local'
 import { workspace } from './workspace'
 
 export type ActionHandler = (params: Record<string, unknown>, action: SlideAction) => void | Promise<void>
+
+interface Cursor { presentationId: ID; arrangementId?: ID; playlistId?: ID; playlistItemId?: ID }
+/** Slides and announcements run side by side: each has its own place, its own timer and its own presentation. */
+type SlideLayer = 'slide' | 'announcement'
+const layerOf = (p: Pick<Presentation, 'kind'>): SlideLayer => (p.kind === 'announcement' ? 'announcement' : 'slide')
 
 /**
  * The live engine: one authoritative LiveState. Every change bumps `rev` and
@@ -15,9 +22,34 @@ export type ActionHandler = (params: Record<string, unknown>, action: SlideActio
 class Live {
   state: LiveState = emptyLiveState()
   private actionHandlers = new Map<string, ActionHandler>()
-  private autoAdvanceTimer: NodeJS.Timeout | null = null
-  /** Context for next/prev. */
-  private cursor: { presentationId: ID; arrangementId?: ID; playlistId?: ID; playlistItemId?: ID } | null = null
+  private autoAdvance: Record<SlideLayer, NodeJS.Timeout | null> = { slide: null, announcement: null }
+  /** Context for next/prev and auto-advance, per layer. */
+  private cursors: Record<SlideLayer, Cursor | null> = { slide: null, announcement: null }
+  /**
+   * The presentations on screen. The library only keeps recently used ones in memory, so without this a song
+   * could drop out while it is live and Next would do nothing.
+   */
+  private held: Record<SlideLayer, Presentation | null> = { slide: null, announcement: null }
+
+  /** Where Next / Back operate. */
+  get cursor(): Cursor | null { return this.cursors.slide }
+
+  /** A presentation from memory: the library's copy, or the one that is on screen. */
+  presentation(id: ID): Presentation | null {
+    const held = this.held.slide?.id === id ? this.held.slide : this.held.announcement?.id === id ? this.held.announcement : null
+    return library.peek(id) ?? held ?? library.get(id)
+  }
+
+  /** The library changed on disk: pick up the new version of what's on screen, then recompute "next". */
+  async refreshHeld(ids?: ID[]): Promise<void> {
+    for (const layer of ['slide', 'announcement'] as const) {
+      const id = this.held[layer]?.id
+      if (!id || (ids && !ids.includes(id))) continue
+      const p = await library.load(id)
+      if (p && this.held[layer]?.id === id) this.held[layer] = p
+    }
+    this.refreshNext()
+  }
 
   private commit(): LiveState {
     this.state = { ...this.state, rev: this.state.rev + 1 }
@@ -74,7 +106,7 @@ class Live {
   refreshNext(): void {
     const cur = this.state.slide
     if (!cur || cur.index < 0) return
-    const p = library.get(cur.presentationId)
+    const p = this.presentation(cur.presentationId)
     if (!p) return
     const slides = this.ordered(p, this.cursor?.presentationId === p.id ? this.cursor.arrangementId : undefined)
     const index = slides.findIndex((s) => s.id === cur.slideId)
@@ -86,7 +118,7 @@ class Live {
   }
 
   goToSlide(req: { presentationId: ID; slideId?: ID; index?: number; playlistId?: ID; playlistItemId?: ID; arrangementId?: ID }): LiveState {
-    const p = library.get(req.presentationId)
+    const p = this.presentation(req.presentationId)
     if (!p) throw new Error('Presentation not found')
     const slides = this.ordered(p, req.arrangementId)
     let index = req.index ?? (req.slideId ? slides.findIndex((s) => s.id === req.slideId) : 0)
@@ -97,7 +129,6 @@ class Live {
       index = -1
     }
     if (!slide) throw new Error('Slide not found')
-    this.cursor = { presentationId: p.id, arrangementId: req.arrangementId, playlistId: req.playlistId, playlistItemId: req.playlistItemId }
     const ni = index >= 0 ? stepIndex(slides, index, 1, workspace.config?.serviceFilter) : -1
     const next = ni >= 0 ? { slide: slides[ni], index: ni } : null
     const ls: LiveSlide = {
@@ -105,11 +136,14 @@ class Live {
       playlistId: req.playlistId, playlistItemId: req.playlistItemId, transition: slide.transition,
       destination: effectiveDestination(slide, p)
     }
-    const isAnnouncement = p.kind === 'announcement'
-    const prev = this.cueSide(isAnnouncement ? this.state.announcement : this.state.slide)
+    const layer = layerOf(p)
+    const prev = this.cueSide(this.state[layer])
+    this.held[layer] = p
+    this.cursors[layer] = { presentationId: p.id, arrangementId: req.arrangementId, playlistId: req.playlistId, playlistItemId: req.playlistItemId }
     this.mutate((s) => {
-      if (isAnnouncement) { s.announcement = ls; delete s.cleared.announcement }
-      else { s.slide = ls; delete s.cleared.slide }
+      s[layer] = ls
+      delete s.cleared[layer]
+      if (layer === 'slide') s.serviceItem = req.playlistId && req.playlistItemId ? { playlistId: req.playlistId, itemId: req.playlistItemId } : null
     })
     this.runCues(prev, this.cueSide(ls))
     this.scheduleAutoAdvance(slide.autoAdvance, p)
@@ -119,7 +153,7 @@ class Live {
   /** What the cue sequencer needs to know about a live slide (its presentation, service item and the slide as shown). */
   private cueSide(ls: LiveSlide | null): CueSide | null {
     if (!ls) return null
-    const pres = ls.presentationId ? library.get(ls.presentationId) : null
+    const pres = ls.presentationId ? this.presentation(ls.presentationId) : null
     const pl = ls.playlistId ? library.getPlaylist(ls.playlistId) : null
     return { presentation: pres, slide: ls.slide, item: playlistItemOf(pl, ls.playlistItemId) }
   }
@@ -134,17 +168,21 @@ class Live {
   }
 
   private scheduleAutoAdvance(seconds: number | undefined, p: Presentation): void {
-    if (this.autoAdvanceTimer) clearTimeout(this.autoAdvanceTimer)
-    this.autoAdvanceTimer = null
+    const layer = layerOf(p)
+    const timer = this.autoAdvance[layer]
+    if (timer) clearTimeout(timer)
+    this.autoAdvance[layer] = null
     if (!seconds || seconds <= 0) return
-    this.autoAdvanceTimer = setTimeout(() => {
-      const layer = p.kind === 'announcement' ? this.state.announcement : this.state.slide
-      if (layer?.presentationId !== p.id) return
-      const slides = this.ordered(p, this.cursor?.arrangementId)
+    this.autoAdvance[layer] = setTimeout(() => {
+      const shown = this.state[layer]
+      const cursor = this.cursors[layer]
+      const latest = this.presentation(p.id)
+      if (!latest || !cursor || shown?.presentationId !== p.id) return
+      const slides = this.ordered(latest, cursor.arrangementId)
       const filter = workspace.config?.serviceFilter
-      let nextIndex = stepIndex(slides, layer.index, 1, filter)
-      if (nextIndex < 0) nextIndex = Math.max(0, stepIndex(slides, -1, 1, filter))
-      this.goToSlide({ ...this.cursor!, presentationId: p.id, index: nextIndex })
+      let index = stepIndex(slides, shown.index, 1, filter)
+      if (index < 0) index = Math.max(0, stepIndex(slides, -1, 1, filter))
+      if (slides[index]) this.goToSlide({ ...cursor, index })
     }, seconds * 1000)
   }
 
@@ -157,9 +195,11 @@ class Live {
 
   step(delta: 1 | -1): LiveState {
     if (delta === 1 && this.dismissCover()) return this.state
+    const done = delta === 1 ? finishedServiceItem(this.state) : null
+    if (done) { void this.continueService(done); return this.state }
     const cur = this.state.slide
     if (!cur || !this.cursor) return this.state
-    const p = library.get(cur.presentationId)
+    const p = this.presentation(cur.presentationId)
     if (!p) return this.state
     // Builds first.
     const maxBuild = Math.max(0, ...cur.slide.elements.map((e) => e.buildIn ?? 0))
@@ -168,20 +208,40 @@ class Live {
     }
     const slides = this.ordered(p, this.cursor.arrangementId)
     const index = stepIndex(slides, cur.index, delta, workspace.config?.serviceFilter)
-    if (index < 0 && delta === -1) return this.state
-    if (index < 0) {
-      // End of this item: hand off to the playlist feature if someone listens.
-      this.onEndOfPresentation?.(this.cursor)
-      return this.state
-    }
+    if (index < 0) return this.state
     return this.goToSlide({ ...this.cursor, index })
   }
 
-  /** Set by the playlist/show feature to continue into the next playlist item. */
-  onEndOfPresentation?: (cursor: NonNullable<Live['cursor']>) => void
+  private continuing: Promise<void> | null = null
+  /**
+   * The last slide of a service item is up and someone pressed Next on a phone, MIDI pad, OSC… → start the next item,
+   * exactly like the Next button in the operator window (and like it, only when "Carry on into the next item" is on).
+   */
+  private continueService(from: { playlistId: ID; itemId: ID }): Promise<void> {
+    return (this.continuing ??= (async () => {
+      if (!local.get('ui.autoContinue', true)) return
+      const item = adjacentPlayable(library.getPlaylist(from.playlistId), from.itemId, 1)
+      if (item?.type === 'presentation') {
+        if (!(await library.load(item.presentationId))) throw new Error(`"${item.title ?? 'The next item'}" is missing from the library`)
+        this.goToSlide({ presentationId: item.presentationId, index: 0, playlistId: from.playlistId, playlistItemId: item.id, arrangementId: item.arrangementId })
+      } else if (item?.type === 'media') {
+        const kind = item.media.kind
+        this.setMedia(kind === 'audio' ? 'audio' : kind === 'video' ? 'video' : 'background', { media: item.media, loop: kind === 'image', muted: false, playing: true }, { playlistId: from.playlistId, itemId: item.id })
+      }
+    })().catch((e) => api.emit('ui.notify', { level: 'error', title: "Couldn't start the next item", detail: e instanceof Error ? e.message : String(e) }))
+      .finally(() => { this.continuing = null }))
+  }
 
-  setMedia(layer: 'background' | 'video' | 'audio', media: LiveMedia | null): LiveState {
+  /** Next / Back for callers that need to see the result (phone remote, REST): waits until a new item has started. */
+  async stepAndWait(delta: 1 | -1): Promise<LiveState> {
+    this.step(delta)
+    await this.continuing
+    return this.state
+  }
+
+  setMedia(layer: 'background' | 'video' | 'audio', media: LiveMedia | null, item?: { playlistId: ID; itemId: ID }): LiveState {
     return this.mutate((s) => {
+      if (item && media) s.serviceItem = item
       s[layer] = media ? { ...media, playing: media.playing ?? true, startedAt: Date.now(), offset: media.offset ?? 0 } : null
       if (layer !== 'audio') delete s.cleared[layer]
     })
@@ -223,6 +283,8 @@ class Live {
         else if (l === 'message') s.messages = []
         else if (l === 'mask') s.mask = null
       }
+      // Clearing the slide of the current item also forgets the place in the service (a playing video item keeps it).
+      if (layer === 'all' || (layer === 'slide' && s.serviceItem?.itemId === s.slide?.playlistItemId)) s.serviceItem = null
       if (layer === 'all') {
         // "Clear all" leaves announcements and the mask alone by design, like ProPresenter.
         for (const l of ['slide', 'background', 'video', 'audio', 'props', 'message'] as const) clearOne(l)
@@ -262,13 +324,14 @@ export function registerLiveApi(): void {
         size: size ?? workspace.config.defaultSize, build: 0, next: null, transition: transition ?? slide.transition,
         destination: effectiveDestination(slide)
       }
-      if (layer === 'announcement') { s.announcement = ls } else { s.slide = ls }
+      if (layer === 'announcement') s.announcement = ls
+      else { s.slide = ls; s.serviceItem = null }
     })
   )
-  api.handle('live.next', () => live.step(1))
-  api.handle('live.prev', () => live.step(-1))
-  api.handle('live.setMedia', ({ layer, media, loop, muted, volume, fit }) =>
-    live.setMedia(layer, media ? { media, loop: loop ?? (layer === 'background'), muted: muted ?? (layer === 'background'), volume, fit, playing: true } : null)
+  api.handle('live.next', () => live.stepAndWait(1))
+  api.handle('live.prev', () => live.stepAndWait(-1))
+  api.handle('live.setMedia', ({ layer, media, loop, muted, volume, fit, playlistId, playlistItemId }) =>
+    live.setMedia(layer, media ? { media, loop: loop ?? (layer === 'background'), muted: muted ?? (layer === 'background'), volume, fit, playing: true } : null, playlistId && playlistItemId ? { playlistId, itemId: playlistItemId } : undefined)
   )
   api.handle('live.transport', ({ layer, action, time }) => live.transport(layer, action, time))
   api.handle('live.clear', ({ layer }) => live.clear(layer))
@@ -296,7 +359,7 @@ export function registerLiveApi(): void {
   live.registerAction('live.clear', (p) => void live.clear((p.layer as LayerId | 'all') ?? 'all'))
   live.registerAction('live.next', () => void live.step(1))
   live.registerAction('live.prev', () => void live.step(-1))
-  live.registerAction('live.goToSlide', (p) => void library.load((p as { presentationId: ID }).presentationId).then(() => live.goToSlide(p as never)))
+  live.registerAction('live.goToSlide', async (p) => { await library.load((p as { presentationId: ID }).presentationId); live.goToSlide(p as never) })
   live.registerAction('live.flag', (p) => void live.mutate((s) => { s[p.flag as 'blackout' | 'logo' | 'frozen'] = !!p.value }))
   live.registerAction('media.play', (p) => void live.setMedia((p.layer as 'background' | 'video' | 'audio') ?? 'background', { media: p.media as LiveMedia['media'], loop: p.loop as boolean | undefined, muted: p.muted as boolean | undefined, playing: true }))
   live.registerAction('timer.start', (p) => void live.timer('start', p as never))
@@ -307,7 +370,4 @@ export function registerLiveApi(): void {
 }
 
 api.on('workspace.changed', () => live.refreshNext())
-api.on('library.changed', (e) => {
-  const id = live.state.slide?.presentationId
-  if (id && (!e?.ids || e.ids.includes(id))) live.refreshNext()
-})
+api.on('library.changed', (e) => void live.refreshHeld(e?.ids))

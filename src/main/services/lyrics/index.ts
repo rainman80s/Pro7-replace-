@@ -49,7 +49,7 @@ export async function autoCorrectImported(p: Presentation): Promise<Presentation
 }
 
 async function formatOne(id: ID, override: Partial<LyricFormatSettings> | undefined, dryRun: boolean, base: LyricFormatSettings): Promise<FormatSongResult | null> {
-  const p = library.get(id)
+  const p = await library.load(id)
   if (!p) return null
   const r = formatPresentation(p, { ...base, ...override })
   let applied = false

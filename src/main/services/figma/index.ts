@@ -127,7 +127,7 @@ export default defineService({
     }, 'local')
     api.handle('figma.import', (req) => doImport(req).catch((e) => { lastError = String(e?.message ?? e); throw e }), 'local')
     api.handle('figma.resync', async ({ presentationId, decisions }) => {
-      const src = docSource(library.get(presentationId), 'figma')
+      const src = docSource(await library.load(presentationId), 'figma')
       if (!src) throw new Error('This presentation didn’t come from Figma.')
       return doImport({ url: String(src.url), presentationId, decisions })
     }, 'local')

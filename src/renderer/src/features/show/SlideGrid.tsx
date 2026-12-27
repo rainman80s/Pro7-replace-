@@ -93,7 +93,7 @@ export function SlideGrid({ playlist }: { playlist: Playlist | undefined }): Rea
           <div className={`media-frame ${playing ? 'is-live' : ''}`}>
             {item.media.generator ? <AsciiBackground params={item.media.generator.params} still /> : item.media.kind === 'image' ? <img src={mediaUrl(item.media)} alt="" /> : item.media.kind === 'video' ? <video src={mediaUrl(item.media)} muted preload="metadata" /> : <Icon name="audio" size={48} />}
           </div>
-          <Button variant="primary" size="lg" icon="play" data-testid="media-play" onClick={() => void showMedia(item.media)}>{playing ? 'Play again from the start' : 'Play on the screens'}</Button>
+          <Button variant="primary" size="lg" icon="play" data-testid="media-play" onClick={() => void showMedia(item.media, { playlistId: useApp.getState().selectedPlaylistId, itemId: item.id })}>{playing ? 'Play again from the start' : 'Play on the screens'}</Button>
         </div>
       </section>
     )

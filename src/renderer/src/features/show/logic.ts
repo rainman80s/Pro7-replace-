@@ -15,20 +15,7 @@ export function itemTitle(item: ServiceItem, library: Pick<PresentationSummary, 
   return item.title || (item.type === 'header' ? 'Section' : 'To be added')
 }
 
-/** Items that can be put on screen (songs, slides, media) — not headers or placeholders. */
-export const isPlayable = (item: ServiceItem): item is Extract<ServiceItem, { type: 'presentation' | 'media' }> => item.type === 'presentation' || item.type === 'media'
-
-/** The next (dir=1) or previous (dir=-1) playable item after `itemId`, skipping headers and placeholders. */
-export function adjacentPlayable(playlist: Pick<Playlist, 'items'> | undefined | null, itemId: ID | undefined | null, dir: 1 | -1): Extract<ServiceItem, { type: 'presentation' | 'media' }> | null {
-  if (!playlist || !itemId) return null
-  const i = playlist.items.findIndex((x) => x.id === itemId)
-  if (i < 0) return null
-  for (let j = i + dir; j >= 0 && j < playlist.items.length; j += dir) {
-    const it = playlist.items[j]
-    if (isPlayable(it)) return it
-  }
-  return null
-}
+export { adjacentPlayable, isPlayable } from '@shared/service-nav'
 
 /* ───────────── times ───────────── */
 
