@@ -18,11 +18,10 @@ try {
   await win.click('[data-testid="nav-media"]')
   await win.click('[data-testid="media-ascii-new"]')
   await win.waitForSelector('[data-testid="ascii-studio"]')
-  await win.waitForTimeout(800)
+  if (shot) await win.waitForTimeout(800) // let the picture settle
   if (shot) await win.screenshot({ path: join(shot, 'ascii-studio.png') })
   await win.click('[data-testid="ascii-save"]')
   await win.waitForSelector('[data-testid="media-item"]')
-  await win.waitForTimeout(600)
   const list = await win.evaluate(() => window.reachBridge.invoke('media.list'))
   if (!list[0]?.generator) throw new Error('not saved as generated: ' + JSON.stringify(list))
   await win.dblclick('[data-testid="media-item"]')
@@ -30,7 +29,7 @@ try {
   await win.evaluate(() => window.reachBridge.invoke('outputs.save', { output: { id: 'a', name: 'A', canvasId: 'main', target: { type: 'window' }, enabled: true } }))
   const out = await app.waitForEvent('window')
   await out.waitForSelector('canvas[data-ascii-bg]', { timeout: 15000 })
-  await out.waitForTimeout(800)
+  if (shot) await out.waitForTimeout(800) // let the picture settle
   if (shot) { await out.screenshot({ path: join(shot, 'ascii-output.png') }); await win.screenshot({ path: join(shot, 'ascii-media.png') }) }
   if (errors.length) throw new Error('page errors: ' + errors.join('\n'))
   console.log('ascii e2e ok')

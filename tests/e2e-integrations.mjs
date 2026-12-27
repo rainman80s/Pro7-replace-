@@ -162,7 +162,7 @@ try {
 
   globalThis.__A = A
   if (process.env.E2E_PART !== '1') {
-    const extra = await import('./e2e-integrations-sync.mjs').catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e })
+    const extra = await import('./integrations-sync.mjs').catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e })
     if (extra) await extra.run({ A, launch, waitFor, mocks, dir, basePort, shot, step })
   }
 
