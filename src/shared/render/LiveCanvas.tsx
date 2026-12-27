@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Canvas, LayerId, LiveMedia, LiveSlide, LiveState, Rect, Region, Slide, StageLayout, TimerState, Transition, WorkspaceConfig } from '../model'
 import { resolveSlideForCanvas, regionForSlide, slideText } from '../model'
 import type { Theme } from '../model'
@@ -7,7 +7,7 @@ import { mediaUrl } from '../media'
 import { applyActiveLook, destinationIncludes } from '../looks'
 import { AsciiBackground } from './AsciiBackground'
 import { driftCorrection, mediaPosition } from '../outputs'
-import { Fit, SlideView, type Tokens } from './SlideView'
+import { Fit, SlideView, StagePicture, type Tokens } from './SlideView'
 
 /* ───────── time helpers shared by outputs, stage screens and the operator UI ───────── */
 
@@ -284,9 +284,12 @@ export function LiveCanvas({ canvas: rawCanvas, live: incoming, workspace, stage
 
   let content: ReactNode
   if (canvas.kind === 'stage') {
-    content = stageLayout
+    // Pictures and videos have no words to show, so a stage screen can also carry the audience's picture itself.
+    const main = workspace?.canvases.find((c) => c.kind === 'audience')
+    const picture = main ? <Fit size={{ width: main.width, height: main.height }}><LiveCanvas canvas={main} live={live} workspace={workspace} /></Fit> : null
+    content = <StagePicture.Provider value={picture}>{stageLayout
       ? <Fit size={stageLayout.size}><SlideView elements={stageLayout.slide.elements} background={stageLayout.slide.background} size={stageLayout.size} tokens={tokens} /></Fit>
-      : <DefaultStage live={live} tokens={tokens} canvas={canvas} />
+      : <DefaultStage live={live} tokens={tokens} canvas={canvas} />}</StagePicture.Provider>
   } else {
     const slideT = live.slide?.transition ?? live.slide?.slide.transition ?? DEFAULT_SLIDE_TRANSITION
     content = (
@@ -360,6 +363,9 @@ export function RegionGuide({ region, color = 'rgba(56,134,206,.9)' }: { region:
 /** Built-in confidence monitor used when no custom stage layout exists. */
 function DefaultStage({ live, tokens, canvas }: { live: LiveState; tokens: Tokens; canvas: Canvas }): ReactNode {
   const u = canvas.height / 100
+  const picture = useContext(StagePicture)
+  // Nothing to read (a photo, a sermon graphic, a video): show the picture instead of an empty screen.
+  const wordless = !tokens['current.text']?.trim() && !!(live.slide || live.video)
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', color: '#fff', fontFamily: '"Reach Sans", "Inter", system-ui, sans-serif', display: 'grid', gridTemplateRows: 'auto 1fr auto auto', padding: 3 * u, gap: 2 * u }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 5 * u, fontVariantNumeric: 'tabular-nums' }}>
@@ -372,7 +378,7 @@ function DefaultStage({ live, tokens, canvas }: { live: LiveState; tokens: Token
           })}
         </span>
       </div>
-      <div style={{ fontSize: 8.5 * u, fontWeight: 700, lineHeight: 1.15, whiteSpace: 'pre-wrap', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>{tokens['current.text']}</div>
+      <div style={{ fontSize: 8.5 * u, fontWeight: 700, lineHeight: 1.15, whiteSpace: 'pre-wrap', overflow: 'hidden', display: 'flex', alignItems: 'center', position: 'relative' }}>{wordless && picture ? <div data-stage-picture style={{ position: 'absolute', inset: 0 }}>{picture}</div> : tokens['current.text']}</div>
       <div style={{ fontSize: 5 * u, lineHeight: 1.15, whiteSpace: 'pre-wrap', color: '#9a9a9a', borderTop: `${u * 0.2}px solid #333`, paddingTop: 2 * u, minHeight: 14 * u, overflow: 'hidden' }}>
         <div style={{ fontSize: 2 * u, letterSpacing: '.15em', textTransform: 'uppercase', color: '#E6A20F', marginBottom: u }}>Next</div>
         {tokens['next.text']}

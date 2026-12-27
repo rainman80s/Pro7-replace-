@@ -162,6 +162,19 @@ try {
   await until(async () => (await health('top'))?.status === 'live', 'rebuilt after crash')
   check(true, 'crashed output window rebuilt automatically')
 
+  step = 'stage picture'
+  // A slide with no words (sermon graphic) used to leave the stage screen empty.
+  const [pic] = await inv('media.import', { paths: [join(process.cwd(), 'resources/icon-square.png')] })
+  const graphic = await inv('library.create', { title: 'Sermon graphic', kind: 'generic' })
+  graphic.slides = [{ id: 'g', elements: [], background: { type: 'media', media: { kind: 'image', src: pic.src, name: 'g' }, fit: 'contain' } }]
+  await inv('library.save', { presentation: graphic })
+  await inv('live.goToSlide', { presentationId: graphic.id, index: 0 })
+  const stage = await browser.newPage()
+  await stage.goto(`http://127.0.0.1:${port}/output.html?canvasId=stage`)
+  await stage.waitForFunction(() => [...document.querySelectorAll('[data-stage-picture] img')].some((i) => i.naturalWidth > 0), null, { timeout: 8000 })
+  check(true, 'stage screen shows the picture when the slide has no words')
+  await stage.close()
+
   step = 'displays view'
   await win.click('.nav-item:has-text("Displays")')
   await win.waitForSelector('[data-screen-editor]')
