@@ -138,7 +138,7 @@ export const workspace = new Workspace()
 export function registerWorkspaceApi(): void {
   api.handle('workspace.get', () => workspace.config, 'public')
   api.handle('workspace.update', (patch) => workspace.update(patch))
-  api.handle('workspace.readDoc', ({ name }) => workspace.readDoc<unknown>(name, null), 'public')
+  api.handle('workspace.readDoc', ({ name }) => workspace.readDoc<unknown>(name, null))
   api.handle('workspace.writeDoc', ({ name, value }) => workspace.writeDoc(name, value))
   api.handle('local.get', ({ key }) => (key.startsWith('secret:') ? null : local.get<unknown>(key, null)), 'local')
   api.handle('local.set', ({ key, value }) => { if (!key.startsWith('secret:')) local.set(key, value) }, 'local')

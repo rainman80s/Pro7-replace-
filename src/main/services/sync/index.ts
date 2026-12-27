@@ -69,7 +69,7 @@ export default defineService({
 
     /* ── host ── */
     const hostHandler = createSyncHost({
-      root: () => workspace.root, pin: () => server.pin, name: () => machineName(), enabled: () => mode === 'host', peers, self,
+      root: () => workspace.root, pin: () => server.pin, checkPin: (c, a) => server.checkPin(c, a), name: () => machineName(), enabled: () => mode === 'host', peers, self,
       onChange: () => { lastSync = new Date().toISOString(); changed() }
     })
     server.route('/sync/', (req, res, url) => hostHandler(req, res, url))

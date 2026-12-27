@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { join } from 'node:path'
 import { hostname } from 'node:os'
 import { api } from './core/api'
@@ -89,6 +89,7 @@ async function boot(): Promise<void> {
   registerWorkspaceApi()
   // The built-in server is cheap and the preload needs its address synchronously, so it starts before the window.
   await server.start(join(__dirname, '../renderer'), process.env.ELECTRON_RENDERER_URL)
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${server.localBase}/*`] }, (d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'x-reach-app': server.appKey } }))
   ipcMain.on('reach:mediaBase', (e) => { e.returnValue = server.localBase })
 
   // Show the window (boot spinner) NOW. Everything below used to run before the window existed, so a big

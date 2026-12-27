@@ -14,6 +14,7 @@ import { api } from '../../core/api'
 import { live } from '../../core/live'
 import { local } from '../../core/local'
 import { readBody, send, serveFile, server } from '../../core/server'
+import { clientAddress, isForeignPage } from '../../core/access'
 import { announceRun } from '../macros/lib'
 import { runMacro } from '../macros'
 import { compatApi, reachApi, type RestDeps } from './rest'
@@ -30,11 +31,9 @@ function settings(): RemoteSettings {
 }
 
 function isAuthorized(req: IncomingMessage, url: URL): boolean {
-  const addr = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
-  if (addr === '127.0.0.1' || addr === '::1') return true
-  const pin = server.pin
-  const auth = String(req.headers.authorization ?? '')
-  return url.searchParams.get('token') === pin || auth === `Bearer ${pin}` || String(req.headers['x-reach-pin'] ?? '') === pin
+  if (server.isTrustedLocal(req)) return true
+  const given = url.searchParams.get('token') ?? /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1] ?? String(req.headers['x-reach-pin'] ?? '')
+  return server.checkPin(given, clientAddress(req))
 }
 
 const deps: RestDeps = {
@@ -50,7 +49,8 @@ async function respond(req: IncomingMessage, res: ServerResponse, url: URL, hand
     res.end()
     return true
   }
-  if (needAuth && !isAuthorized(req, url)) {
+  // Even with the PIN turned off for ProPresenter-style control, a website must not be able to press buttons.
+  if ((needAuth || isForeignPage(req, server.devUrl)) && !isAuthorized(req, url)) {
     send(res, 401, { error: 'Enter the remote PIN: add ?token=<PIN> or the header "Authorization: Bearer <PIN>". The PIN is in Settings → Remote & API.' }, { 'www-authenticate': 'Bearer' })
     return true
   }
