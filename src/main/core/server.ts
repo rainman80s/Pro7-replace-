@@ -115,6 +115,15 @@ class NetServer {
     this.wss = new WebSocketServer({ server: this.http, path: '/ws' })
     this.wss.on('error', (e) => console.warn('[server] ws error', e.message))
     this.wss.on('connection', (ws, req) => this.onSocket(ws, req))
+    // Forget phones and TVs that dropped off the Wi-Fi without closing, so they don't stay listed as connected.
+    const answered = new WeakSet<WebSocket>()
+    this.wss.on('connection', (ws) => { answered.add(ws); ws.on('pong', () => answered.add(ws)) })
+    setInterval(() => {
+      for (const ws of this.wss?.clients ?? []) {
+        if (!answered.delete(ws)) ws.terminate()
+        else if (ws.readyState === ws.OPEN) ws.ping()
+      }
+    }, 15_000).unref()
     api.addSink((event, payload) => {
       const msg = JSON.stringify({ event, payload })
       const open = PUBLIC_EVENT.test(event)
