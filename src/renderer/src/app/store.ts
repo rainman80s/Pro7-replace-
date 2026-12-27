@@ -23,8 +23,10 @@ export interface UiPrefs {
   onboarded: boolean
   /** Continue into the next service item when Next is pressed on the last slide. */
   autoContinue: boolean
+  /** Trial feature: the getting-started checklist (features/getting-started). Off unless switched on in Settings. */
+  gettingStarted: boolean
 }
-export const DEFAULT_PREFS: UiPrefs = { scale: 1, thumbSize: 220, volunteerPin: '', onboarded: false, autoContinue: true }
+export const DEFAULT_PREFS: UiPrefs = { scale: 1, thumbSize: 220, volunteerPin: '', onboarded: false, autoContinue: true, gettingStarted: false }
 
 interface AppState {
   ready: boolean
