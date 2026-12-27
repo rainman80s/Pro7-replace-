@@ -7,3 +7,5 @@ dist
 native/decklink/.sdk
 native/decklink/build
 .claude/
+.cache/
+coverage

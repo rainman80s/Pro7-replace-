@@ -9,5 +9,5 @@ export default defineConfig({
       '@renderer': resolve(__dirname, 'src/renderer/src')
     }
   },
-  test: { include: ['tests/**/*.test.ts', 'src/**/*.test.ts'] }
+  test: { include: ['tests/**/*.test.ts', 'src/**/*.test.ts'], coverage: { include: ['src/**'], reporter: ['text-summary'] } }
 })

@@ -63,7 +63,9 @@ export interface HttpClientConfig {
 export class HttpClient {
   private limiter: RateLimiter
   constructor(public cfg: HttpClientConfig) {
-    this.limiter = new RateLimiter(cfg.perSecond ?? 8)
+    // The end-to-end tests point integrations at a mock on this computer, which doesn't need sparing.
+    const mock = /^http:\/\/127\.0\.0\.1[:/]/.test(cfg.baseUrl)
+    this.limiter = new RateLimiter(mock ? 1000 : cfg.perSecond ?? 8)
   }
 
   url(path: string, query?: Record<string, string | number | boolean | undefined | string[]>): string {

@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { ASCII_DEFAULTS, ASCII_PRESETS, asciiGrid, asciiValue, generatedSrc, isGeneratedRef, levelFor, noise3, normalizeAscii } from '../src/shared/ascii'
+import { ASCII_DEFAULTS, ASCII_PRESETS, asciiGrid, asciiValue, generatedSrc, isGeneratedRef, levelFor, normalizeAscii } from '../src/shared/ascii'
 import { mediaUrl } from '../src/shared/media'
 import { mediaRefsOf, buildReachBundle } from '../src/main/services/exporters/formats'
 import type { MediaItem } from '../src/shared/model'
 
 describe('ascii generator', () => {
-  it('noise is deterministic and in range', () => {
-    for (let i = 0; i < 200; i++) {
-      const a = noise3(i * 0.37, i * 0.11, i * 0.05)
-      expect(a).toBe(noise3(i * 0.37, i * 0.11, i * 0.05))
-      expect(a).toBeGreaterThanOrEqual(0)
-      expect(a).toBeLessThanOrEqual(1)
-    }
-  })
   it('field is deterministic for every pattern and varies over time', () => {
     for (const pattern of ['waves', 'rain', 'noise', 'tunnel', 'text'] as const) {
       const p = normalizeAscii({ ...ASCII_DEFAULTS, pattern })

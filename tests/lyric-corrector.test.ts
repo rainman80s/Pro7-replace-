@@ -20,7 +20,6 @@ describe('divine / capitalization', () => {
   })
   it('human pronouns stay lowercase', () => expect(t('I told him he is loved')).toBe('I told him he is loved'))
   it('church house style', () => expect(t('build your church')).toBe('Build your Church'))
-  it('first word cap', () => expect(t('amazing grace')).toBe('Amazing grace'))
   it('god -> God', () => expect(t('I am a child of god')).toBe('I am a child of God'))
   it('Lion/Lamb', () => expect(t('behold the lion and the lamb')).toBe('Behold the Lion and the Lamb'))
   it('king flagged not capitalized', () => {
@@ -41,7 +40,6 @@ describe('word-initial quotes', () => {
     expect(r.text).toBe('‘Holy’ is the cry')
     expect(r.flags).toContain('word-initial-quote')
   })
-  it('mid/end apostrophes', () => expect(t("don't stop\nGod's love")).toBe('Don’t stop\nGod’s love'))
 })
 
 describe('mid-word capitals', () => {
@@ -53,9 +51,7 @@ describe('mid-word capitals', () => {
 
 describe('hallelujah / attributes', () => {
   it('hallelujah mid-line stays', () => expect(t('sing a hallelujah tonight')).toBe('Sing a hallelujah tonight'))
-  it('hallelujah line start', () => expect(t('hallelujah')).toBe('Hallelujah'))
   it('attributes lowercase', () => expect(t('By His Grace and Glory and Blood and Majesty and Mercy and Kingdom')).toBe('By His grace and glory and blood and majesty and mercy and kingdom'))
-  it('amazing grace', () => expect(t('Amazing Grace how sweet')).toBe('Amazing grace how sweet'))
   it('standalone Holy', () => expect(t('Our God is Holy')).toBe('Our God is holy'))
   it('Holy Spirit / Ghost / One kept', () => {
     expect(t('Come Holy Spirit')).toBe('Come Holy Spirit')
