@@ -5,6 +5,7 @@
 import type { ActionTypeInfo, ParamSpec } from '@shared/control'
 import type { ID, Presentation } from '@shared/model'
 import { DEFAULT_ARRANGEMENT_NAME, orderedSlides } from '@shared/model'
+import { startService } from '@shared/start-service'
 import { api } from '../../core/api'
 import { live, type ActionHandler } from '../../core/live'
 import { library } from '../../core/library'
@@ -103,10 +104,10 @@ export function currentPresentation(): { p: Presentation; slides: ReturnType<typ
   return p ? { p, slides: orderedSlides(p, c!.arrangementId, workspace.config?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME) } : null
 }
 
-/** The playlist navigation acts on: the one that is live, else the first. */
+/** The playlist navigation acts on: the one that is live, else the one for today / coming up. */
 export function activePlaylist(preferId?: ID): ReturnType<typeof library.getPlaylist> {
   const id = preferId ?? selectedPlaylistId ?? live.state.slide?.playlistId
-  return (id ? library.getPlaylist(id) : null) ?? library.listPlaylists()[0] ?? null
+  return (id ? library.getPlaylist(id) : null) ?? startService(library.listPlaylists()) ?? null
 }
 
 let selectedPlaylistId: ID | undefined

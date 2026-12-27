@@ -86,8 +86,18 @@ export function controlTimer(id: ID, action: 'start' | 'stop' | 'reset' | 'resta
 const ended = new Set<ID>()
 
 /** Runs a few times a second: stops countdowns that may not overrun and announces timers reaching zero. */
+/** Countdowns to a time of day that were frozen at 0:00, and the day that happened. They start again the next day. */
+const frozenOn = new Map<ID, string>()
+const today = (now: number): string => new Date(now).toDateString()
+
 function tick(): void {
   const now = Date.now()
+  for (const [id, day] of frozenOn) {
+    if (day === today(now)) continue
+    frozenOn.delete(id)
+    const def = timersDoc.current.timers.find((d) => d.id === id)
+    if (def?.kind === 'countdownTo' && liveTimer(id)?.kind === 'countdown') setTimers((l) => l.map((t) => (t.id === id ? timerStateFromDef(def) : t)))
+  }
   for (const t of live.state.timers) {
     if (!timerExpired(t, now)) { if (t.kind !== 'elapsed' && timerValue(t, now) > 0) ended.delete(t.id); continue }
     if (!ended.has(t.id)) {
@@ -97,7 +107,7 @@ function tick(): void {
     if (t.overrun) continue
     if (t.kind === 'countdown' && t.running) patch(t.id, { running: false, startedAt: undefined, accumulated: t.duration ?? 0 })
     // Freeze a countdown-to-time at 0:00 instead of showing "-0:01" (until it is reset or edited).
-    else if (t.kind === 'countdownTo') patch(t.id, { kind: 'countdown', duration: 0, accumulated: 0, running: false, startedAt: undefined })
+    else if (t.kind === 'countdownTo') { frozenOn.set(t.id, today(now)); patch(t.id, { kind: 'countdown', duration: 0, accumulated: 0, running: false, startedAt: undefined }) }
   }
 }
 
@@ -127,6 +137,8 @@ export default defineService({
   async setup() {
     syncLive(await timersDoc.get())
     timersDoc.onChange(syncLive)
+    // Opening the app at 3 pm is not the moment a 9:00 countdown ends: don't set off "when the timer ends" actions.
+    for (const t of live.state.timers) if (t.kind === 'countdownTo' && timerExpired(t)) ended.add(t.id)
     interval = setInterval(tick, 200)
     api.on('live.changed', serviceItemTimer)
 

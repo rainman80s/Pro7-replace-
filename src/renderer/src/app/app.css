@@ -19,7 +19,7 @@
 .search-trigger .kbd { height: 18px; border-bottom-width: 1px; }
 .lock-on { border-color: var(--border-strong); border-radius: 15px; height: 30px; padding: 0 12px; }
 
-.live-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; }
+.live-pill { flex: 0 1 auto; min-width: 74px; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; max-width: 280px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; }
 .live-pill.on { border-color: color-mix(in srgb, var(--live) 60%, transparent); background: var(--live-soft); color: var(--text); }
 .live-pill-label { font: 600 10px/1 var(--font-label); letter-spacing: .04em; text-transform: uppercase; }
 .live-pill.on .live-pill-label { color: var(--mustard); }

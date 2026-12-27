@@ -1,11 +1,11 @@
 .settings { display: grid; grid-template-columns: 230px minmax(0, 1fr); height: 100%; }
-.set-nav { display: flex; flex-direction: column; gap: 2px; padding: 26px 14px 14px; border-right: 1px solid var(--border-soft); background: var(--bg); }
+.set-nav { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 26px 14px 14px; border-right: 1px solid var(--border-soft); background: var(--bg); }
 .set-h1 { margin: 0 10px 18px; font: 600 18px/1.1 var(--font-display); }
-.set-nav-item { all: unset; cursor: pointer; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text-dim); font-size: 13px; }
+.set-nav-item { all: unset; flex: none; cursor: pointer; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text-dim); font-size: 13px; }
 .set-nav-item:hover { background: var(--bg-hover); color: var(--text); }
 .set-nav-item.on { background: var(--bg-active); color: var(--text); }
 .set-nav-item:focus-visible { outline: 2px solid var(--focus); }
-.set-about { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius); color: var(--paper); }
+.set-about { all: unset; flex: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius); color: var(--paper); }
 .set-about:hover { background: var(--bg-hover); }
 .set-about > span { display: flex; flex-direction: column; gap: 4px; }
 .set-body { min-height: 0; scroll-padding-top: 24px; }

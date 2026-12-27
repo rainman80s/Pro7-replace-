@@ -7,6 +7,7 @@ import { create } from 'zustand'
 import { getApi } from '@shared/client'
 import type { DisplayInfo, PresentationSummary } from '@shared/api'
 import type { ID, LiveState, MediaItem, Output, Playlist, Presentation, Theme, WorkspaceConfig } from '@shared/model'
+import { startService } from '@shared/start-service'
 import { allThemes } from '@shared/themes'
 import { emptyLiveState } from '@shared/model'
 
@@ -156,7 +157,7 @@ export async function startSync(): Promise<void> {
   const prefs = Object.fromEntries((Object.keys(DEFAULT_PREFS) as (keyof UiPrefs)[]).map((k, i) => [k, typeof prefValues[i] === typeof DEFAULT_PREFS[k] ? prefValues[i] : DEFAULT_PREFS[k]])) as unknown as UiPrefs
   set({ live, workspace, outputs, displays, locked: locked === true, prefs })
   await Promise.all([refreshLibrary(), refreshPlaylists(), refreshMedia()])
-  const pl = useApp.getState().playlists[0]
+  const pl = startService(useApp.getState().playlists)
   if (pl && !useApp.getState().selectedPlaylistId) set({ selectedPlaylistId: pl.id })
   set({ ready: true })
 }

@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand'
 import type { Canvas, Fill, ID, Paragraph, Presentation, Rect, Region, Size, Slide, SlideElement, StageLayout, TextElement, Theme } from '@shared/model'
-import { orderedSlides } from '@shared/model'
+import { DEFAULT_ARRANGEMENT_NAME, orderedSlides } from '@shared/model'
 import { canRedo, canUndo, createHistory, pushHistory, redo as redoH, undo as undoH, type History } from '@shared/editor-history'
 import { linkedSource, normalizeSlide, setVariant } from '@shared/editor-variants'
 import { mergePresentation } from '@shared/editor-merge'
@@ -585,11 +585,15 @@ export async function updateLive(): Promise<void> {
   const doc = getDoc()
   const ls = useApp.getState().live.slide
   if (!doc || !ls || ls.presentationId !== doc.id) return
-  const ordered = orderedSlides(doc)
+  // Stay in the arrangement the service item uses, or Next would follow a different order of verses from here on.
+  const app = useApp.getState()
+  const item = app.playlists.find((p) => p.id === ls.playlistId)?.items.find((i) => i.id === ls.playlistItemId)
+  const arrangementId = item?.type === 'presentation' ? item.arrangementId : undefined
+  const ordered = orderedSlides(doc, arrangementId, app.workspace?.defaultArrangementName ?? DEFAULT_ARRANGEMENT_NAME)
   const sameIndex = ls.index >= 0 && ordered[ls.index]?.id === ls.slideId
   const exists = doc.slides.some((s) => s.id === ls.slideId)
   if (!exists) return void toast('The live slide no longer exists', 'warning', 'Outputs keep showing it until you go to another slide.')
-  await api.invoke('live.goToSlide', { presentationId: doc.id, slideId: ls.slideId, ...(sameIndex ? { index: ls.index } : {}), playlistId: ls.playlistId, playlistItemId: ls.playlistItemId })
+  await api.invoke('live.goToSlide', { presentationId: doc.id, slideId: ls.slideId, ...(sameIndex ? { index: ls.index } : {}), playlistId: ls.playlistId, playlistItemId: ls.playlistItemId, arrangementId })
   toast('Outputs updated', 'success')
 }
 

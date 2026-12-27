@@ -3,6 +3,7 @@ import type { Canvas, LayerId, LiveMedia, LiveSlide, LiveState, Rect, Region, Sl
 import { resolveSlideForCanvas, regionForSlide, slideText } from '../model'
 import type { Theme } from '../model'
 import { mediaRegionFor, resolveSlideWithCanvasTheme } from '../themes'
+import { getApi } from '../client'
 import { mediaUrl } from '../media'
 import { applyActiveLook, destinationIncludes } from '../looks'
 import { AsciiBackground } from './AsciiBackground'
@@ -138,7 +139,9 @@ function SoundOnly({ m, frozen, withVideo }: { m: LiveMedia; frozen: boolean; wi
   useSyncedMedia(ref, m, frozen)
   useEffect(() => { if (ref.current) ref.current.volume = Math.max(0, Math.min(1, m.volume ?? 1)) }, [m.volume])
   if (withVideo) return <video ref={(el) => { ref.current = el }} src={mediaUrl(m.media)} loop={m.loop} muted={m.muted} playsInline preload="auto" style={{ display: 'none' }} />
-  return <audio ref={(el) => { ref.current = el }} src={mediaUrl(m.media)} loop={m.loop} muted={m.muted} preload="auto" />
+  // Tell the music playlist this song is over, in case its length wasn't known.
+  const ended = (): void => { if (!m.loop) void getApi().invoke('audio.ended', { src: m.media.src }).catch(() => {}) }
+  return <audio onEnded={ended} ref={(el) => { ref.current = el }} src={mediaUrl(m.media)} loop={m.loop} muted={m.muted} preload="auto" />
 }
 
 /**

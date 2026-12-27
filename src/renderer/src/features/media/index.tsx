@@ -102,7 +102,7 @@ function MediaView(): ReactNode {
         {[['*', 'All media'], ['~motion', 'Motion backgrounds'], ['', 'Unfiled'], ...folders.map((f) => [f, f]), ['#audio', 'Audio']].map(([id, name]) => (
           <button key={id} className={`mb-folder ${folder === id ? 'on' : ''}`} onClick={() => setFolder(id)}>{name}<span className="dim">{id === '*' ? media.length : id === '~motion' ? media.filter((m) => m.kind === 'video').length : id === '#audio' ? media.filter((m) => m.kind === 'audio').length : media.filter((m) => (id === '' ? !m.folder : m.folder === id)).length}</span></button>
         ))}
-        <Button size="sm" variant="ghost" onClick={() => { const n = prompt('New folder name'); if (n?.trim()) setFolder(n.trim()) }}>+ Folder</Button>
+        <Button size="sm" variant="ghost" onClick={() => void promptText({ title: 'New media folder', label: 'Folder name', confirmLabel: 'Create' }).then((n) => { if (n?.trim()) setFolder(n.trim()) })} data-testid="media-new-folder">+ Folder</Button>
       </aside>
       <section className={`mb-main ${over ? 'over' : ''}`} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={(e) => void onDrop(e)}>
         <div className="mb-bar">
