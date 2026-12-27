@@ -93,7 +93,17 @@ try {
   await page.waitForFunction(() => true)
   await win.waitForFunction(async (c) => (await window.reachBridge.invoke('live.get')).slide?.index === c + 1, cur, { timeout: 8000 })
   check((await page.textContent('[data-testid=rm-current]')).trim().length > 0, 'remote shows current slide text')
+  // Notes for the slide that's up, and tapping any slide in the list jumps to it.
+  const up = (await rpc('live.get')).slide
+  const pres = await rpc('library.get', { id: up.presentationId })
+  pres.slides.find((s) => s.id === up.slideId).notes = 'Wait for the band'
+  await rpc('library.save', { presentation: pres })
+  await page.locator('[data-testid=rm-slides] button').nth(up.index).click()
+  await page.waitForSelector('[data-testid=rm-notes]:has-text("Wait for the band")', { timeout: 8000 })
   if (shot) await page.screenshot({ path: join(shot, 'remote.png') })
+  await page.locator('[data-testid=rm-slides] button').nth(3).click()
+  await win.waitForFunction(async () => (await window.reachBridge.invoke('live.get')).slide?.index === 3, null, { timeout: 8000 })
+  await page.waitForSelector('[data-testid=rm-slides] button.cur:has-text("4")', { timeout: 8000 })
   if (perrs.length) throw new Error('remote errors: ' + perrs.join('\n'))
   if (errors.length) throw new Error('renderer errors:\n' + errors.join('\n'))
   console.log('CONTROL E2E OK — remote via', host, lan ? '(PIN gate exercised)' : '(loopback, PIN gate skipped)')

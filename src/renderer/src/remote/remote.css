@@ -31,3 +31,9 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--bg); color: v
 .rm-err { color: var(--danger); font-size: 14px; }
 .rm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rm-chip { border: 1px solid var(--border); background: var(--bg-sunken); color: var(--text-dim); border-radius: 18px; padding: 8px 12px; font: 14px var(--font-ui); cursor: pointer; }
+.rm-notes { font-size: 18px; line-height: 1.45; white-space: pre-wrap; }
+.rm-slides { position: relative; max-height: 320px; }
+.rm-slide-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; flex: none; }
+.rm-slide-row b { flex: none; min-width: 1.4em; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.rm-slide-row span { min-width: 0; line-height: 1.25; }
+.rm-slide-row small { display: block; color: var(--text-dim); font-size: 12px; }
