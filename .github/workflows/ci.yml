@@ -45,7 +45,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Electron fetches itself the first time it starts; do that once here, not in several scripts at the same time.
       - run: node node_modules/electron/install.js
-      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright install --only-shell chromium
       - run: npm run build
       - run: xvfb-run -a -s "-screen 0 2600x1300x24" npm run test:e2e
         env: { SHARD: '${{ matrix.shard }}', JOBS: '2' }
