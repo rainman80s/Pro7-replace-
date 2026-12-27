@@ -8,7 +8,7 @@ or `X-Reach-PIN`. Wrong or missing PIN gives `401`. The `/v1` compatible API fol
 
 ## Phone remote
 
-`GET /remote` — PIN entry, current/next slide, Back/Next, service items, clears, black/logo,
+`GET /remote` — PIN entry, current/next slide, slide notes, every slide of the live item (tap to jump), Back/Next, service items, clears, black/logo,
 timers, messages and stage message. Uses the same WebSocket API as the app.
 
 ## Reach REST API (`/api/v1`)

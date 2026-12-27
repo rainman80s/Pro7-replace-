@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { getApi, onConnection } from '@shared/client'
 import { emptyLiveState, type LiveState, type Playlist } from '@shared/model'
 import { formatTimer, liveSummary, messageFields, timerLevel, timerValue, type MessagesDoc, type TimersDoc } from '@shared/control'
+import { Notes, SlideList } from './SlideList'
 import '../ui/fonts.css'
 import '../ui/tokens.css'
 import './remote.css'
@@ -102,6 +103,9 @@ function Remote(): ReactNode {
         <button className={`rm-btn sm ${live.blackout ? 'on' : ''}`} onClick={() => call('live.setFlag', { flag: 'blackout', value: !live.blackout })}>Black screen</button>
         <button className={`rm-btn sm ${live.logo ? 'on' : ''}`} onClick={() => call('live.setFlag', { flag: 'logo', value: !live.logo })}>Logo</button>
       </div>
+
+      <Notes live={live} playlists={lists} />
+      <SlideList live={live} playlists={lists} connected={connected} />
 
       {items.length > 0 && (
         <div className="rm-card">
