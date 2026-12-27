@@ -77,7 +77,8 @@ try {
   const msg = pl.items.find((i) => i.title === 'Message')
   if (msg.type !== 'placeholder' || msg.people?.[0] !== 'Sam') throw new Error('Message placeholder/people wrong')
   const timers = await inv('workspace.readDoc', { name: 'timers' })
-  if (!timers?.length) throw new Error('countdown timers not suggested/created')
+  if (!timers?.timers?.some((t) => t.source === 'pco')) throw new Error('countdown timers not suggested/created')
+  if (timers.timers.length < 2 || !(await inv('timers.list')).timers.length) throw new Error('the timers that were already there must survive a pull')
 
   step('Plan changes in Planning Center → re-sync shows the diff, keeps local edits')
   mocks.state.pco.items.find((i) => i.id === 'i7').length = 2100

@@ -1,6 +1,7 @@
 import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
 import { readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
+import { damagedFiles, damagedName } from './files'
 
 /**
  * Machine-local settings (NOT synced): display assignments, window state,
@@ -14,8 +15,13 @@ class LocalStore {
     this.path = join(app.getPath('userData'), 'local.json')
     try {
       this.data = JSON.parse(readFileSync(this.path, 'utf8'))
-    } catch {
+    } catch (e) {
       this.data = {}
+      // Damaged rather than missing: keep it, the next save would replace it.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        const keptAs = damagedName(this.path)
+        try { renameSync(this.path, keptAs); damagedFiles.push({ path: this.path, keptAs }) } catch { /* can't move it either */ }
+      }
     }
   }
 

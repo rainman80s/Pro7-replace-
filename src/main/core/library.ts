@@ -64,8 +64,8 @@ class Library {
     void this.scan().catch((e) => console.warn('[library] scan failed', e))
     workspace.watch(workspace.libraryDir, async (file) => {
       if (!file.endsWith('.reach')) return
-      const id = file.replace(/\.reach$/, '')
-      await this.refreshFile(file)
+      const before = this.entries.get(file)?.summary.id
+      const id = (await this.refreshFile(file))?.id ?? before ?? file.replace(/\.reach$/, '')
       api.emit('library.changed', { ids: [id] })
     })
     workspace.watch(workspace.playlistsDir, async (file) => {
@@ -150,14 +150,21 @@ class Library {
 
   private setEntry(e: IndexEntry): void {
     const old = this.entries.get(e.file)
-    if (old && old.summary.id !== e.summary.id) this.fileById.delete(old.summary.id)
+    if (old && old.summary.id !== e.summary.id && this.fileById.get(old.summary.id) === e.file) this.fileById.delete(old.summary.id)
     this.entries.set(e.file, e)
-    this.fileById.set(e.summary.id, e.file)
+    // Two files can hold the same song (a cloud conflict copy): `<id>.reach` is the real one.
+    const known = this.fileById.get(e.summary.id)
+    if (!known || !this.entries.has(known) || known !== `${e.summary.id}.reach`) this.fileById.set(e.summary.id, e.file)
   }
   private dropEntry(file: string): void {
     const old = this.entries.get(file)
-    if (old) this.fileById.delete(old.summary.id)
+    if (old && this.fileById.get(old.summary.id) === file) this.fileById.delete(old.summary.id)
     this.entries.delete(file)
+  }
+
+  /** The file a presentation lives in. Usually `<id>.reach`, but files dropped into the folder can have any name. */
+  private fileOf(id: ID): string {
+    return this.fileById.get(id) ?? `${safeId(id)}.reach`
   }
 
   private saveIndex = debounce(() => {
@@ -165,12 +172,13 @@ class Library {
   }, 1500)
 
   private async loadSmall(): Promise<void> {
-    this.playlists.clear()
+    const playlists = new Map<ID, Playlist>()
     const files = (await fs.readdir(workspace.playlistsDir).catch(() => [] as string[])).filter((f) => f.endsWith('.json'))
     await pool(files, SCAN_CONCURRENCY, async (f) => {
       const p = await readJson<Playlist | null>(join(workspace.playlistsDir, f), null)
-      if (p?.id) this.playlists.set(p.id, p)
+      if (p?.id) playlists.set(p.id, p)
     })
+    this.playlists = playlists
     this.media = await readJson<MediaItem[]>(join(workspace.mediaDir, 'index.json'), [])
   }
 
@@ -228,9 +236,8 @@ class Library {
     return !(await fs.readdir(workspace.libraryDir).catch(() => [] as string[])).some((f) => f.endsWith('.reach'))
   }
 
-  /** Back-compat: force a full rescan. */
+  /** Pick up everything that changed on disk (after a sync). The current lists stay available meanwhile. */
   async loadAll(): Promise<void> {
-    this.entries.clear(); this.fileById.clear(); this.presentations.clear()
     await this.loadSmall()
     await this.scan()
   }
@@ -261,7 +268,7 @@ class Library {
     if (hit) return Promise.resolve(hit)
     const inflight = this.loading.get(id)
     if (inflight) return inflight
-    const file = this.fileById.get(id) ?? `${id}.reach`
+    const file = this.fileById.get(id) ?? `${id.replace(/[\\/]/g, '_')}.reach`
     const path = join(workspace.libraryDir, file)
     const job = (async (): Promise<Presentation | null> => {
       try {
@@ -298,10 +305,10 @@ class Library {
   }
 
   async save(p: Presentation, opts: { silent?: boolean } = {}): Promise<Presentation> {
+    const file = this.fileOf(p.id)
     p.updatedAt = new Date().toISOString()
     if (!p.createdAt) p.createdAt = p.updatedAt
     this.remember(p)
-    const file = `${p.id}.reach`
     await workspace.write(join(workspace.libraryDir, file), p)
     const st = await fs.stat(join(workspace.libraryDir, file)).catch(() => null)
     if (st) { this.setEntry(entryFor(file, st.mtimeMs, st.size, p)); this.saveIndex() }
@@ -331,9 +338,10 @@ class Library {
 
   async delete(id: ID): Promise<void> {
     this.presentations.delete(id)
-    this.dropEntry(this.fileById.get(id) ?? `${id}.reach`)
+    const file = this.fileOf(id)
+    this.dropEntry(file)
     this.saveIndex()
-    await fs.rm(join(workspace.libraryDir, `${id}.reach`), { force: true })
+    await fs.rm(join(workspace.libraryDir, file), { force: true })
     api.emit('library.changed', { ids: [id] })
   }
 
@@ -372,6 +380,7 @@ class Library {
     return this.playlists.get(id) ?? null
   }
   async savePlaylist(p: Playlist): Promise<Playlist> {
+    safeId(p.id)
     p.updatedAt = new Date().toISOString()
     this.playlists.set(p.id, p)
     await workspace.write(join(workspace.playlistsDir, `${p.id}.json`), p)
@@ -379,6 +388,7 @@ class Library {
     return p
   }
   async deletePlaylist(id: ID): Promise<void> {
+    safeId(id)
     this.playlists.delete(id)
     await fs.rm(join(workspace.playlistsDir, `${id}.json`), { force: true })
     api.emit('playlists.changed', { ids: [id] })
@@ -453,6 +463,12 @@ class Library {
     this.media = this.media.filter((m) => m.id !== id)
     await this.saveMedia()
   }
+}
+
+/** Ids become file names, and can arrive over the network: never let one point at another folder. */
+function safeId(id: ID): ID {
+  if (typeof id !== 'string' || !id || /[\\/\0]/.test(id) || id.startsWith('.')) throw new Error('Not a valid id')
+  return id
 }
 
 function entryFor(file: string, mtimeMs: number, size: number, p: Presentation): IndexEntry {

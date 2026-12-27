@@ -13,14 +13,15 @@ export async function editSlides(presentationId: ID, slideIds: ID[], fn: (s: Sli
   const before: Presentation | null = await app.loadPresentation(presentationId)
   if (!before || !slideIds.length) return false
   const ids = new Set(slideIds)
-  const save = async (slides: Slide[]): Promise<Presentation | null> => {
+  // Always change the newest version: someone may have edited other slides since this window loaded the song.
+  const save = async (change: (slides: Slide[]) => Slide[]): Promise<Presentation | null> => {
     const fresh = (await useApp.getState().loadPresentation(presentationId, true)) ?? before
-    const saved = await api.invoke('library.save', { presentation: { ...fresh, slides } })
+    const saved = await api.invoke('library.save', { presentation: { ...fresh, slides: change(fresh.slides) } })
     useApp.setState((s) => ({ presentations: { ...s.presentations, [presentationId]: saved } }))
     return saved
   }
   try {
-    await save(before.slides.map((s) => (ids.has(s.id) ? fn(s) : s)))
+    await save((slides) => slides.map((s) => (ids.has(s.id) ? fn(s) : s)))
   } catch (e) {
     toast("Couldn't save the change", 'error', e instanceof Error ? e.message : String(e))
     return false
@@ -29,7 +30,7 @@ export async function editSlides(presentationId: ID, slideIds: ID[], fn: (s: Sli
   toast(message, 'success', detail, {
     label: 'Undo',
     onClick: () => {
-      void useApp.getState().loadPresentation(presentationId, true).then((cur) => cur && save(cur.slides.map((s) => old.get(s.id) ?? s)))
+      void save((slides) => slides.map((s) => old.get(s.id) ?? s)).catch((e) => toast("Couldn't undo", 'error', e instanceof Error ? e.message : String(e)))
     }
   })
   return true
