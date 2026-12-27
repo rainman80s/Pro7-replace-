@@ -11,6 +11,7 @@ export const STAGE_TOKENS: { token: string; label: string; sample: string }[] = 
   { token: 'current.text', label: 'Current slide text', sample: 'Amazing grace how sweet the sound\nThat saved a wretch like me' },
   { token: 'next.text', label: 'Next slide text', sample: 'I once was lost but now am found\nWas blind but now I see' },
   { token: 'current.notes', label: 'Slide notes', sample: 'Speaker notes for this slide appear here.' },
+  { token: 'screen', label: 'What the audience sees (picture)', sample: 'What the audience sees' },
   { token: 'current.label', label: 'Slide label / group', sample: 'Verse 1' },
   { token: 'next.label', label: 'Next slide label', sample: 'Chorus' },
   { token: 'current.title', label: 'Presentation title', sample: 'Amazing Grace' },
@@ -64,6 +65,21 @@ export const BUILTIN_STAGE_LAYOUTS: StageLayout[] = [
         rule('rule', 838),
         dyn('next', 'Next', 'Next: {next.text}', [60, 856, 1800, 90], { fontSize: 40, color: '#9a9a9a' }),
         dyn('msg', 'Stage message', '{stageMessage}', [60, 960, 1800, 96], { fontSize: 60, fontWeight: 700, color: '#E6A20F' }, { align: 'center' })
+      ]
+    }
+  },
+  {
+    id: 'reach-stage-picture', name: 'Audience picture + notes', size: { width: 1920, height: 1080 },
+    slide: {
+      id: 'reach-stage-picture-slide', background: black,
+      elements: [
+        dyn('screen', 'What the audience sees', '{screen}', [60, 50, 1180, 664], { fontSize: 48, color: '#9a9a9a' }, { align: 'center' }),
+        dyn('timer', 'Timer', '{timer}', [1300, 50, 560, 200], { fontSize: 170, fontWeight: 700 }, { align: 'right' }),
+        dyn('clock', 'Clock', '{clock}', [1300, 260, 560, 80], { fontSize: 56, color: '#9a9a9a' }, { align: 'right' }),
+        dyn('next', 'Next', 'Next: {next.text}', [1300, 380, 560, 334], { fontSize: 40, color: '#cfcfcf', lineHeight: 1.2 }, { align: 'right', verticalAlign: 'top' }),
+        rule('rule', 744),
+        dyn('notes', 'Notes', '{current.notes}', [60, 766, 1800, 194], { fontSize: 48, lineHeight: 1.25 }, { verticalAlign: 'top' }),
+        dyn('msg', 'Stage message', '{stageMessage}', [60, 970, 1800, 90], { fontSize: 56, fontWeight: 700, color: '#E6A20F' }, { align: 'center' })
       ]
     }
   },

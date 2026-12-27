@@ -259,7 +259,7 @@ describe('themes', () => {
     const roles = new Set(BUILTIN_THEMES.flatMap((t) => t.templates.flatMap((x) => x.slide.elements.filter((e) => e.type === 'text').map((e) => (e as TextElement).role))))
     for (const r of ['lyrics', 'title', 'subtitle', 'reference', 'body', 'caption']) expect(roles.has(r)).toBe(true)
     expect(new Set(allThemes([{ ...BUILTIN_THEMES[0], name: 'Mine' }]).map((t) => t.id)).size).toBe(BUILTIN_THEMES.length)
-    expect(BUILTIN_STAGE_LAYOUTS).toHaveLength(3)
+    expect(BUILTIN_STAGE_LAYOUTS).toHaveLength(4)
     expect(BUILTIN_STAGE_LAYOUTS.every((l) => l.slide.elements.some((e) => e.type === 'text' && e.dynamic))).toBe(true)
   })
   it('applies by role, keeps words, emphasis and ids; is re-appliable and reversible', () => {

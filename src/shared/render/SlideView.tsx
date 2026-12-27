@@ -9,6 +9,10 @@ export type Tokens = Record<string, string>
 /** Rendering hints passed down the tree. `still`: thumbnails/editor — videos don't autoplay. */
 const RenderContext = createContext<{ still?: boolean }>({})
 
+/** On a stage screen: a live picture of what the audience sees, for `{screen}` boxes. */
+export const StagePicture = createContext<ReactNode>(null)
+const isPictureBox = (el: TextElement): boolean => !!el.dynamic && el.paragraphs.length === 1 && el.paragraphs[0].runs.map((r) => r.text).join('').trim() === '{screen}'
+
 export function fillStyle(fill?: Fill): CSSProperties {
   if (!fill) return {}
   if (fill.type === 'color') return { background: fill.color }
@@ -135,6 +139,7 @@ function TextBox({ el, tokens }: { el: TextElement; tokens?: Tokens }): ReactNod
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [k, setK] = useState(1)
+  const picture = useContext(StagePicture)
   const tokenKey = el.dynamic && tokens ? el.paragraphs.map((p) => p.runs.map((r) => applyTokens(r.text, tokens)).join('')).join('\n') : ''
 
   // Auto-fit: shrink the text until it fits its frame.
@@ -144,6 +149,7 @@ function TextBox({ el, tokens }: { el: TextElement; tokens?: Tokens }): ReactNod
   }, [el.paragraphs, tokenKey, el.autoFit, el.frame.w, el.frame.h, el.style, el.padding, el.align])
 
   const st = textBoxStyles(el, k)
+  if (picture && isPictureBox(el)) return <div ref={outer} data-stage-picture style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#000' }}>{picture}</div>
   return (
     <div ref={outer} style={st.outer}>
       {el.fill?.type === 'media' && <MediaFill media={el.fill.media} fit={el.fill.fit} />}

@@ -52,5 +52,7 @@ slide is live, the background and video layers play only inside that region (Edi
 A stage layout is one slide of text boxes with `dynamic: true`; `{tokens}` are replaced live (`liveTokens` in
 `render/LiveCanvas.tsx`): `{current.text} {next.text} {current.notes} {current.label} {next.label} {current.title}
 {clock} {clock.seconds} {date} {timer} {timer:Name} {stageMessage} {message}`.
-Built-ins (`src/shared/editor-stagelayouts.ts`): `reach-stage-lyrics`, `reach-stage-speaker`, `reach-stage-countdown`
+A box whose whole text is `{screen}` shows a live, silent picture of the first audience canvas (what the room sees).
+The default stage does the same in place of the words when the slide has none.
+Built-ins (`src/shared/editor-stagelayouts.ts`): `reach-stage-lyrics`, `reach-stage-speaker`, `reach-stage-countdown`, `reach-stage-picture`
 (not stored in the doc until someone opens a copy). `canvas.stageLayoutId` picks one per stage canvas.
