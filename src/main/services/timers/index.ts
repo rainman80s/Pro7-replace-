@@ -16,7 +16,7 @@ import { DocStore, P, defineAction, pick } from '../macros/lib'
 import { setupMessages } from './messages'
 import { setupProps } from './props'
 
-export const timersDoc = new DocStore<TimersDoc>('timers', defaultTimers, (d) => ({ serviceItemTimer: true, ...d, timers: d.timers ?? [] }))
+export const timersDoc = new DocStore<TimersDoc>('timers', defaultTimers, (d) => (Array.isArray(d) ? { serviceItemTimer: true, timers: d } : { serviceItemTimer: true, ...d, timers: d.timers ?? [] }))
 
 const liveTimer = (id: ID): TimerState | undefined => live.state.timers.find((t) => t.id === id)
 const setTimers = (fn: (list: TimerState[]) => TimerState[]): LiveState => live.mutate((s) => { s.timers = fn(s.timers) })

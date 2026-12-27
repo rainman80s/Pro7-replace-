@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { hostname } from 'node:os'
 import { api } from './core/api'
 import { local } from './core/local'
@@ -9,6 +9,7 @@ import { live, registerLiveApi } from './core/live'
 import { server } from './core/server'
 import type { Service, ServiceContext } from './core/service'
 import { seedIfEmpty } from './core/seed'
+import { damagedFiles, writesSettled } from './core/files'
 
 if (process.env.REACH_USER_DATA) app.setPath('userData', process.env.REACH_USER_DATA)
 // Outputs must keep animating/playing video when not focused or occluded.
@@ -118,6 +119,10 @@ async function boot(): Promise<void> {
   } finally {
     api.setReady()
   }
+  // Something couldn't be read and was set aside: say so once the window is up, with the place to find it.
+  setInterval(() => {
+    for (const d of damagedFiles.splice(0)) api.emit('ui.notify', { level: 'warning', title: `${basename(d.path)} was damaged`, detail: `Reach carried on without it. The old file is kept at ${d.keptAs}` })
+  }, 4000).unref()
   console.log(`[reach] ready after ${Date.now() - tBoot}ms — workspace ${workspace.root} — server ${server.urls().join(', ')} — pin ${server.pin}`)
 }
 
@@ -128,6 +133,11 @@ else {
   void app.whenReady().then(boot)
   app.on('activate', () => { if (!mainWindow && app.isReady()) createMainWindow() })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+  // Closing the window sends the editor's last unsaved words; wait for them to reach the disk before going away.
+  app.on('will-quit', (e) => {
+    e.preventDefault()
+    void writesSettled().finally(() => app.exit())
+  })
   app.on('before-quit', async () => {
     for (const s of services) await s.dispose?.()
     server.stop()

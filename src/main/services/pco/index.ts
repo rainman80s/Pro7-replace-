@@ -9,6 +9,7 @@ import { describeActionType } from '../macros/lib'
 import { newId } from '../../core/files'
 import { errMessage } from '../integrations/http'
 import { PcoClient } from './client'
+import { defaultTimers } from '@shared/control'
 import { desiredItems, matchSong, parseSong, songToText, syncPlaylist, timerSuggestions, type DesiredItem, type LibrarySong, type TimerDoc } from './map'
 
 declare module '@shared/api' {
@@ -97,6 +98,12 @@ export default defineService({
     }
     const findPlaylist = (planId: string): Playlist | null => library.listPlaylists().find((p) => pcoSource(p)?.ref === planId) ?? null
 
+    /** The timers doc is `{ timers: [...] }`. Earlier versions of this pull replaced it with a bare list: read that too. */
+    const readTimers = async (): Promise<{ timers: TimerDoc[] }> => {
+      const doc = await workspace.readDoc<{ timers?: TimerDoc[] } | TimerDoc[]>('timers', defaultTimers() as { timers: TimerDoc[] })
+      return Array.isArray(doc) ? { timers: doc } : { ...doc, timers: doc.timers ?? [] }
+    }
+
     async function preview(serviceTypeId: string, planId: string): Promise<PlanPullPreview> {
       const s = await settings()
       const plan = await fetchPlan(serviceTypeId, planId)
@@ -104,7 +111,7 @@ export default defineService({
       const songs = await librarySongs()
       const r = syncPlaylist(existing, plan, { settings: s, resolveSong: resolver(s, songs), newId })
       const desired = desiredItems(plan, s)
-      const timers = await workspace.readDoc<TimerDoc[]>('timers', [])
+      const { timers } = await readTimers()
       const { items: _i, people: _p, ...summary } = plan
       return {
         plan: summary, playlistId: existing?.id, playlistExists: !!existing, changes: r.changes,
@@ -112,7 +119,7 @@ export default defineService({
         itemCount: desired.length,
         items: desired.map((d) => ({ id: d.item.id, title: d.base.title, kind: d.kind, length: d.base.length, people: d.base.people, key: d.item.keyName, position: d.item.servicePosition })),
         roles: (r.playlist.source as { roles?: Record<string, string[]> }).roles ?? {},
-        timerSuggestions: timerSuggestions(plan, Array.isArray(timers) ? timers : [])
+        timerSuggestions: timerSuggestions(plan, timers)
       }
     }
 
@@ -196,10 +203,10 @@ export default defineService({
       const playlist = await library.savePlaylist(r.playlist)
       delete pending[playlist.id]
       if (timers?.length) {
-        const cur = await workspace.readDoc<TimerDoc[]>('timers', [])
-        const list = Array.isArray(cur) ? cur : []
+        const doc = await readTimers()
+        const list = doc.timers
         const want = timerSuggestions(plan, list).filter((t) => timers.includes(t.id) && !t.exists)
-        if (want.length) await workspace.writeDoc('timers', [...list, ...want.map((t) => ({ id: t.id, name: t.name, kind: 'countdownTo' as const, target: t.target, running: false, source: 'pco' }))])
+        if (want.length) await workspace.writeDoc('timers', { ...doc, timers: [...list, ...want.map((t) => ({ id: t.id, name: t.name, kind: 'countdownTo' as const, target: t.target, source: 'pco' }))] })
       }
       lastSync = new Date().toISOString()
       local.set('pco.lastSync', lastSync)

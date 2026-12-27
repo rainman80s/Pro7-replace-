@@ -152,6 +152,8 @@ function load(kind: DocKind, doc: Presentation): void {
 }
 
 export async function openDoc(kind: DocKind, id: ID): Promise<boolean> {
+  // Leaving with "edited in both places" unanswered must not throw this computer's edits away.
+  if (get().conflict) { resolveConflict('mine'); toast('Kept your edits', 'info', 'They were merged with the changes from the other computer.') }
   await flushSave()
   if (kind === 'presentation') {
     const p = await api.invoke('library.get', { id })
@@ -471,11 +473,15 @@ export function moveSlides(ids: ID[], beforeId: ID | null, groupId?: ID | null):
 
 /* ───────────────────────── saving & external changes ───────────────────────── */
 
-export async function save(): Promise<void> {
+let saveJob: Promise<void> | null = null
+export function save(): Promise<void> {
+  return (saveJob ??= saveNow().finally(() => { saveJob = null }))
+}
+async function saveNow(): Promise<void> {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   const s = get()
   const doc = getDoc()
-  if (!doc || !s.dirty || s.saving || s.conflict) return
+  if (!doc || !s.dirty || s.conflict) return
   set({ saving: true })
   try {
     if (s.kind === 'presentation') {
@@ -508,7 +514,9 @@ export async function save(): Promise<void> {
     if (get().dirty) scheduleSave()
   }
 }
+/** Everything typed so far is saved when this resolves — including edits made while an autosave was already running. */
 export async function flushSave(): Promise<void> {
+  if (saveJob) await saveJob
   if (get().dirty) await save()
 }
 
