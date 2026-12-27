@@ -43,6 +43,8 @@ jobs:
           path: .cache
           key: apps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
+      # Electron fetches itself the first time it starts; do that once here, not in several scripts at the same time.
+      - run: node node_modules/electron/install.js
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run build
       - run: xvfb-run -a -s "-screen 0 2600x1300x24" npm run test:e2e
@@ -62,5 +64,6 @@ jobs:
           path: .cache
           key: apps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
+      - run: node node_modules/electron/install.js
       - run: npm run build
       - run: npm run test:e2e -- smoke

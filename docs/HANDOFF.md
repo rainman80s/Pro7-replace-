@@ -42,7 +42,7 @@ Quit with Cmd+Q. Media library (~14.6 GB) is still in iCloud, not downloaded; so
 8. UI built but not yet checked by eye in the real app: clear-group settings, timer element, "when leaving this slide" actions, Looks editor.
 
 9. Screen arrangement (Displays → Screens → Arrangement) done Dec 21: drag screens, swap, add detected displays / SDI ports / network TVs as screens, Lyrics look. Not yet tried on the church Mac or with the real DeckLink.
-10. Tests: `tests/e2e-*.mjs` need `npm i --no-save playwright` first (it isn't in package.json). On macOS, `e2e-displays.mjs` hangs near the end (simulated outputs keep Electron from quitting); `e2e-arrange.mjs` force-quits after 5 s for that reason.
+10. Tests: `npm run build && npm run test:e2e` runs every end-to-end script, 3 at a time (`-- show editor` picks some). GitHub runs everything on each pull request (`.github/workflows/ci.yml`). On macOS, `e2e-displays.mjs` hangs near the end (simulated outputs keep Electron from quitting); `e2e-arrange.mjs` force-quits after 5 s for that reason.
 
 ## How to work with this user
 - Short, plain-language updates; they're a church production lead, not a developer. Give Terminal commands in their own code blocks.
