@@ -3,6 +3,8 @@ import { createReadStream, promises as fs } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { randomInt } from 'node:crypto'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { mediaKindFromPath } from '@shared/media'
 import { api, type CallContext } from './api'
@@ -162,7 +164,8 @@ class NetServer {
       if (rel === '/' || rel === '') rel = '/index.html'
       const file = normalize(join(this.rendererDir, rel))
       if (!file.startsWith(resolve(this.rendererDir) + sep)) return void send(res, 403, 'Forbidden')
-      await serveFile(req, res, file)
+      // Built files carry a content hash in their name, so a phone or TV only ever downloads each one once.
+      await serveFile(req, res, file, rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
     } catch (e) {
       if (!res.headersSent) send(res, 500, String(e))
     }
@@ -228,6 +231,22 @@ export async function readBody(req: IncomingMessage, limit = 20 * 1024 * 1024): 
   return Buffer.concat(chunks)
 }
 
+const gzipAsync = promisify(gzip)
+const COMPRESSIBLE = new Set(['html', 'js', 'mjs', 'css', 'json', 'svg', 'webmanifest'])
+/** Compressed page files, keyed by path + mtime + size (a handful of small files; media is never compressed). */
+const zipped = new Map<string, Promise<Buffer>>()
+function zip(file: string, stat: { mtimeMs: number; size: number }): Promise<Buffer> {
+  const key = `${file}:${stat.mtimeMs}:${stat.size}`
+  let z = zipped.get(key)
+  if (!z) {
+    if (zipped.size > 60) zipped.clear()
+    z = fs.readFile(file).then((b) => gzipAsync(b) as Promise<Buffer>)
+    z.catch(() => zipped.delete(key))
+    zipped.set(key, z)
+  }
+  return z
+}
+
 /** Static file with HTTP Range support (needed for video seeking). */
 export async function serveFile(req: IncomingMessage, res: ServerResponse, file: string, cache = 'no-cache'): Promise<void> {
   let stat
@@ -237,7 +256,15 @@ export async function serveFile(req: IncomingMessage, res: ServerResponse, file:
   } catch {
     return send(res, 404, 'Not found')
   }
-  const type = MIME[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream'
+  const ext = extname(file).slice(1).toLowerCase()
+  const type = MIME[ext] ?? 'application/octet-stream'
+  if (COMPRESSIBLE.has(ext) && stat.size > 1024 && stat.size < 8_000_000 && !req.headers.range && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+    const body = await zip(file, stat).catch(() => null)
+    if (body) {
+      res.writeHead(200, { 'content-type': type, 'content-length': body.length, 'content-encoding': 'gzip', vary: 'Accept-Encoding', 'cache-control': cache })
+      return void res.end(req.method === 'HEAD' ? undefined : body)
+    }
+  }
   const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
   if (range) {
     let start = range[1] ? parseInt(range[1], 10) : 0

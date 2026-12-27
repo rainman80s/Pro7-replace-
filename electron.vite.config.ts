@@ -16,6 +16,8 @@ export default defineConfig({
     resolve: { alias },
     plugins: [react()],
     build: {
+      // Phones and TVs download these pages over the building's Wi-Fi (electron-vite doesn't minify by default).
+      minify: true,
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
